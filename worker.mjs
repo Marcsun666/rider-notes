@@ -1,5 +1,5 @@
 import {remoteDoor} from './public/contact.js';
-const VERSION = "2.0.0-beta.1";
+const VERSION = "2.1.0-beta.1";
 const MODEL = "gpt-6.1-terra";
 // Reserve before every upstream attempt, including timeouts. No automatic paid retries.
 export const LIMITS = Object.freeze({ browserDay:10, networkDay:24, minute:12, day:60, month:500, reserveCents:2 });

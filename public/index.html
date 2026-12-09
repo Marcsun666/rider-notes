@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#293e42"><meta name="description" content="骑上电动车，在苏河两岸跑一班外卖。取材于《人物》特稿《外卖骑手，困在系统里》。">
-<title>骑手手记 · Beta 2.0</title><link rel="icon" href="/icon.svg"><link rel="preload" href="/type/fusion-12.woff2" as="font" type="font/woff2" crossorigin>
+<title>骑手手记 · Beta 2.1</title><link rel="icon" href="/icon.svg"><link rel="preload" href="/type/fusion-12.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/event.css" id="rider-event-styles"><link rel="stylesheet" href="/style.css"><script type="module" src="/game.js"></script>
 </head><body>
 <main id="world" data-screen="title">
@@ -13,6 +13,7 @@
 <div id="station-zones" hidden></div><aside id="station-pop" class="glass" role="status" hidden></aside>
 <header id="heading" hidden><div class="location glass"><span class="street-symbol" aria-hidden="true">⌖</span><h1 id="location"></h1></div><div id="instruments" class="glass"><span>余额 <b id="amount"></b></span><span>时间 <b id="clock"></b></span><span>评分 <b id="score"></b></span><span>送达前 <b id="due"></b></span></div></header>
 <button id="phone-toggle" class="glass device-key" aria-controls="phone" aria-expanded="false" hidden>手机</button>
+<div id="junction-light" class="glass" role="img" hidden><b aria-hidden="true"></b><i></i><i></i><i></i></div>
 <aside id="phone" aria-label="骑手手机" hidden><div class="phone-screen"><div class="statusbar"><time id="phone-clock"></time><i aria-hidden="true"></i><span aria-hidden="true">▮▮ ▰</span></div><header class="phone-head"><button id="phone-home" aria-label="手机主屏">‹</button><strong id="phone-title">骑手手机</strong><button id="phone-close" aria-label="收起手机">×</button></header><div id="phone-content"></div><button id="phone-bar" aria-label="返回手机主屏"></button></div></aside>
 <div id="pad" hidden aria-label="街道行车方向"></div><section id="dock" class="glass" aria-label="当前操作" hidden></section>
 <p id="toast" class="glass" role="status" hidden></p>

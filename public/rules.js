@@ -11,7 +11,9 @@ export const sourceLinks={
  yellow:['美团 · 超时免罚与积分','https://www.meituan.com/news/NN260616186003415'],
  orange:['上海普陀 · 慢出餐报备与服务分，2026-11','https://www.shpt.gov.cn/yaowen/20261130/974793.html'],
  red:['中国社会工作报 · 岗位与保障，2025-03','https://www.zyshgzb.gov.cn/n1/2025/0331/c460339-40450400.html'],
- course:['上海普陀 · 配送员技能赛','https://www.shpt.gov.cn/yaowen/20240729/951407.html']
+ course:['上海普陀 · 配送员技能赛','https://www.shpt.gov.cn/yaowen/20240729/951407.html'],
+ promotion:['美团研究院 · 外卖骑手的职业技能形成与发展','https://s3plus.meituan.net/v1/mss_531b5a3906864f438395a28a5baec011/official-website/dc38829c-5068-43bc-bafd-ff9275fcb21d#page=15'],
+ protection:['上海市人社局 · 职业伤害保障试点实施办法','https://rsj.sh.gov.cn/tjypx_17728/20250819/t0035_1434960.html']
 };
 export function ruleRows(theme){
  const r=policy[theme];

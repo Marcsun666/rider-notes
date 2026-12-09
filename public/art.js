@@ -1,6 +1,7 @@
 // All world coordinates are in logical pixels. The canvas scales them with a
 // nearest-neighbour pass; controls and accessible text live in the DOM.
 import { drawEncounter, encounterPlate } from './art/encounters.js';
+import {daylight} from './daylight.js';
 
 const A = new Map();
 const dirtyCanvases = new Set();
@@ -284,7 +285,8 @@ function road(c,w,h,s,t,canvas,practice,clearY) {
   const progress=clamp(s.progress??0,0,1), lane=clamp(s.lane??s.steer??0,-1,1);
   const scroll=progress*16;
   const skyline=h*.34, bottom=Math.min(h*.99,clearY);
-  sky(c,w,h,.36,scroll*45,false);
+  const sun=daylight(s.minute??720);
+  sky(c,w,h,.36,scroll*45,sun.night>.5);
   const bend=Number.isFinite(s.sceneInfo?.curve)?clamp(s.sceneInfo.curve,-1,1):Math.sin(progress*Math.PI*3+.27)*.72;
   const roadY=z=>skyline+(bottom-skyline)*z*z;
   const half=z=>w*(.035+.47*z*z);
@@ -298,8 +300,9 @@ function road(c,w,h,s,t,canvas,practice,clearY) {
     const z=i/54, zz=(i+1)/54, top=roadY(z), bot=roadY(zz)+1;
     const x=center(z),xx=center(zz),a=half(z),b=half(zz);
     const band=Math.floor((1/(z+.075)+progress*110)*1.55)%2;
-    poly(c,[[x-a*1.07,top],[x+a*1.07,top],[xx+b*1.07,bot],[xx-b*1.07,bot]],band?'#ede0b7':'#a8997d');
-    poly(c,[[x-a,top],[x+a,top],[xx+b,bot],[xx-b,bot]],band?'#9b9f92':'#999d90');
+    const curb=s.duel?(band?'#ce8267':'#ebdfbf'):(band?'#ede0b7':'#a8997d');
+    poly(c,[[x-a*1.07,top],[x+a*1.07,top],[xx+b*1.07,bot],[xx-b*1.07,bot]],curb);
+    poly(c,[[x-a,top],[x+a,top],[xx+b,bot],[xx-b,bot]],s.duel?(band?'#777e7d':'#7a817f'):(band?'#9b9f92':'#999d90'));
   }
   const key=districtKey(practice?'公园':s.district);
   const fixedRoadObjects=[];
@@ -324,12 +327,47 @@ function road(c,w,h,s,t,canvas,practice,clearY) {
     } else if(practice&&item.j%7===0)trackStand(c,edge+side*21*sc,yy,sc*.91);
     else tree(c,edge-15*sc,yy-43*sc,sc*.93,false);
   }
+  if(s.duel){
+    // Marshals' boards, the lap gantry and the rail all touch the same projected road.
+    for(const side of [-1,1])for(let j=1;j<=20;j++){
+      const z=j/21,last=(j-1)/21,x=center(z)+side*half(z)*1.18,xx=center(last)+side*half(last)*1.18;
+      const base=roadY(z),prev=roadY(last),hh=2+z*z*12,hp=2+last*last*12;
+      rect(c,x,base-hh,1+z,hh,'#575f5b');
+      poly(c,[[xx,prev-hp],[x,base-hh],[x,base-hh*.5],[xx,prev-hp*.5]],j%3?'#87978d':'#beb79e');
+      stroke(c,[[xx,prev-hp],[x,base-hh]],'#d6ceb5',1+z);
+    }
+    for(const mark of [50,100,150]){
+      const distance=mark/176-progress;if(distance<.015||distance>.53)continue;
+      const z=1-distance/.53,xx=center(z)-half(z)*1.26,yy=roadY(z),k=.25+z*z;
+      rect(c,xx,yy-19*k,2*k,19*k,'#485c58');rect(c,xx-19*k,yy-31*k,29*k,14*k,'#354d4a');
+      rect(c,xx-19*k,yy-31*k,4*k,14*k,'#ddab65');text(c,xx-3*k,yy-20*k,String(mark),Math.max(5,10*k),'#fff0cb','center');
+    }
+    const distance=1-progress;
+    if(distance<.64){
+      const z=1-distance/.64,xx=center(z),yy=roadY(z),a=half(z)*1.09,hh=9+z*z*73,th=3+z*z*11;
+      for(const side of [-1,1]){
+        const u=xx+side*a;rect(c,u-1,yy-hh,2+z*4,hh,'#4e6863');
+        stroke(c,[[u,yy-hh*.15],[u+side*7*z,yy-hh*.5],[u,yy-hh*.82]],'#acbaaa',1+z);
+      }
+      rect(c,xx-a,yy-hh-th,a*2,th,'#3d5a54');
+      for(let j=0;j<14;j++)for(let k=0;k<2;k++)if((j+k)%2===0)rect(c,xx-a+j*a*2/14,yy-hh-th+k*th/2,a*2/14,Math.max(1,th/2),'#ece3c6');
+    }
+    if(s.countdown||s.seconds<1.2){
+      const cx=w*.5,cy=skyline*.68;
+      rect(c,cx-28,cy-9,56,18,'#334b47');rect(c,cx-28,cy-9,56,2,'#b3ba9f');
+      for(let j=0;j<3;j++)disk(c,Math.round(cx-17+j*17),Math.round(cy),5,!s.countdown?'#a8db9a':j<4-s.countdown?'#eb9276':'#69756b');
+    }
+  }
   if(practice){
     const ob=s.sceneInfo?.obstacles;
     const obstacles=Array.isArray(ob) ? ob : Array.from({length:15},(_,i)=>({progress:(i+.6)/15,lane:i%2?.57:-.57,type:i===13?'stop':'cone'}));
     const sorted=obstacles.map(o=>({o,dist:Number(o.progress)-progress})).filter(a=>a.dist>=-.015&&a.dist<.45).sort((a,b)=>b.dist-a.dist);
     for(const {o,dist} of sorted){
       const z=1-clamp(dist/.45,0,1), yy=roadY(z),xx=center(z)+half(z)*clamp(o.lane??0,-1,1)*.82, sz=1+z*z*10;
+      if(o.type==='finish'){
+        for(let j=0;j<12;j++)for(let row=0;row<2;row++)rect(c,xx-half(z)+2*half(z)*j/12,yy+row*sz*.28,2*half(z)/12+1,Math.max(1,sz*.28),((j+row)%2)?'#f1e5c8':'#4c5c59');
+        continue;
+      }
       if(o.type==='stop'){
         const width=half(z)*.61,depth=sz*1.4, line=Math.max(1,sz*.21);
         stroke(c,[[xx-width*.8,yy-depth],[xx+width*.8,yy-depth],[xx+width,yy],[xx-width,yy],[xx-width*.8,yy-depth]],'#f8e3a2',line);
@@ -356,6 +394,14 @@ function road(c,w,h,s,t,canvas,practice,clearY) {
     for(let k=0;k<9;k++){const z=mod(k/9+progress*1.6,1);if(z<.11)continue;const x=center(z),yy=roadY(z);rect(c,x,yy,Math.max(1,z*2),Math.max(1,z*7),'#e6d8b5');}
   }
   const controlX=w*.5+lane*w*.40;
+  if(s.duel){
+    for(let j=0;j<14;j++){const z=mod(j/14+progress*2.1,1);rect(c,center(z),roadY(z),Math.max(1,z*2),Math.max(1,z*5),'#eadab5');}
+    const delta=s.peerProgress-progress;
+    if(delta>=-.036&&delta<.5){
+      const z=1-clamp(delta/.50,0,1),sc=clamp(h/286,.67,1.5)*(.16+z*z*.75);
+      rearScooter(c,center(z)+half(z)*s.peerLane*.82,roadY(z),sc,{...s,theme:s.theme==='red'?'orange':'red',speed:s.peerDone?0:.7},t,true);
+    }
+  }
   if(s.view==='first'){
     const scale=clamp(h/230,.75,1.65);const yy=Math.min(h*.91,clearY-13*scale);const yaw=(s.steer||0)*6;
     c.save();c.translate(Math.round(w/2+yaw),Math.round(yy)); c.scale(scale,scale);
@@ -368,7 +414,12 @@ function road(c,w,h,s,t,canvas,practice,clearY) {
   } else {
     rearScooter(c,controlX,Math.min(h*.90,clearY),clamp(h/179,.78,1.84),s,t,practice);
   }
-  if(s.weather==='rain')ambience(c,w,h,t,true);
+  if(sun.dusk>.04)rect(c,0,0,w,h,'rgba(231,153,101,'+sun.dusk*.14+')');
+  if(sun.night>.04){
+    rect(c,0,0,w,h,'rgba(41,51,82,'+sun.night*.37+')');
+    if(s.view==='first')poly(c,[[w*.43,bottom],[w*.57,bottom],[center(.57)+half(.57)*.5,roadY(.57)],[center(.57)-half(.57)*.5,roadY(.57)]],'rgba(251,228,163,.14)');
+  }
+  if(s.weather==='rain')ambience(c,w,h,t,true,sun.night>.5);
 }
 function themeScreen(c,w,h,s,t,canvas) {
   const names=['美困','逃宝闪购','东京外卖'], keys=['yellow','orange','red'];

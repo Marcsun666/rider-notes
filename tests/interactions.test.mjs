@@ -49,7 +49,7 @@ test('traffic completes continuous laps, waits for a permissive phase and surviv
   let previous=null;
   for(let i=0;i<550;i++){const point=advanceCar(car,690+i/50);
    if(previous)assert.ok(Math.hypot(point.x-previous.x,point.y-previous.y)<.09);
-   if(intersection(car.a))assert.ok(signal(car.a,car.key,car.depart).green);
+   if(intersection(car.a))assert.ok(signal(car.a,car.approach,car.depart).green);
    previous=point;
   }
   const next=advanceCar(car,385);assert.ok(Number.isFinite(next.x+next.y));

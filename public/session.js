@@ -1,13 +1,14 @@
-import {byNode,nodes,parked,stationId,themes,dispatch} from './city.js';
+import {byNode,nodes,neighbor,parked,stationId,themes,dispatch} from './city.js';
 import {ridePace,weatherAt} from "./conditions.js";
 import {terms,accounting,tally} from './rules.js';
 import {pickups,handoffs,selectDoor} from './handoffs.js';
+import {newStationLife} from './station-life.js';
 export const STORE='rider-notes.beta2';
 export const times={dawn:385,lunch:690,evening:1060,night:1410};
 export function fresh(theme='yellow',shift='lunch'){
- return {version:2,theme,shift,startWeather:'clear',weatherStart:times[shift],lastMeal:times[shift],strain:0,crossing:null,job:theme==='red'?'全职':'众包',minute:times[shift],day:1,p:parked(stationId(theme)),scoreBase:5,initialCash:0,initialCount:0,
+ return {version:2,theme,shift,startWeather:'clear',weatherStart:times[shift],lastMeal:times[shift],strain:0,crossing:null,job:theme==='red'?'全职':'众包',minute:times[shift],trafficMinute:times[shift],day:1,p:parked(stationId(theme)),scoreBase:5,initialCash:0,initialCount:0,
  serial:0,orders:[],offer:null,activeId:null,waypoint:null,receipts:[],diary:[],visited:[],flags:{},mealBox:'home',shiftIndex:0,shiftStart:0,mode:'city',encounter:null,side:null,
- lottery:Math.floor(Math.random()*1024),step:0,holdAt:null,best:null};
+ lottery:Math.floor(Math.random()*1024),step:0,holdAt:null,best:null,life:newStationLife()};
 }
 export function offerAt(s,rng=Math.random){
  if(s.orders.length>=2)return null;
@@ -22,7 +23,7 @@ export function accept(s){
 }
 export function receipt(s,o){
  if(!o.picked||s.p.to!==null||s.p.at!==o.to||!s.orders.some(v=>v.id===o.id))return null;
- const r={...accounting(o,s.minute),door:o.door,notice:o.notice};s.receipts.push(r);s.orders=s.orders.filter(v=>v.id!==o.id);
+ const r={...accounting(o,s.minute),day:s.day,counterMinutes:o.counterMinutes??null,door:o.door,notice:o.notice};s.receipts.push(r);s.orders=s.orders.filter(v=>v.id!==o.id);
  s.activeId=s.orders[0]?.id??null;s.waypoint=null;return r;
 }
 export const cash=s=>Math.round((s.initialCash+s.receipts.reduce((a,b)=>a+(b.fee||0),0))*10)/10;
@@ -34,7 +35,7 @@ const legacyNode=(name,theme)=>[...byNode.values()].find(p=>p.name===oldPlace[na
 function migrate(v){
  if(v?.version!==1||!themes[v.theme]||!Array.isArray(v.carrying)||!Array.isArray(v.log))return null;
  const s=fresh(v.theme);s.p=parked(legacyNode(v.place,v.theme));s.initialCash=Number(v.income)||0;s.initialCount=Number(v.delivered)||0;
- s.day=Number(v.day)||1;s.minute=Number(v.minute)||690;s.lastMeal=s.minute;s.weatherStart=s.minute;s.serial=Number(v.accepted)||0;s.job=v.job||s.job;s.visited=v.visited||[];s.flags=v.flags||{};
+ s.day=Number(v.day)||1;s.minute=Number(v.minute)||690;s.trafficMinute=s.minute;s.lastMeal=s.minute;s.weatherStart=s.minute;s.serial=Number(v.accepted)||0;s.job=v.job||s.job;s.visited=v.visited||[];s.flags=v.flags||{};
  s.diary=v.log.slice(-90).map(l=>({at:l.at||'',text:l.text||''}));s.mode=v.mode==='journal'?'end':'city';
  for(const old of v.carrying.slice(0,2)){
   const o=offerAt(s);o.id=old.id;o.from=legacyNode('shop',v.theme);o.to=legacyNode(old.to,v.theme);o.due=old.due;o.picked=!!old.picked;o.fee=old.fee;o.door='door';o.pickup='counter';s.orders.push(o);
@@ -46,6 +47,10 @@ export function readSave(storage,mode="sandbox"){
   const saved=JSON.parse(storage.getItem(mode==="career"?STORE+".career":STORE));
   if(saved?.version===2&&themes[saved.theme]&&nodes.includes(saved.p?.at)&&Array.isArray(saved.orders)&&Array.isArray(saved.receipts)){
    const s={...fresh(saved.theme,saved.shift in times?saved.shift:'lunch'),...saved};
+   s.life={...newStationLife(),...saved.life};
+   s.trafficMinute=Number.isFinite(saved.trafficMinute)?saved.trafficMinute:s.minute;
+   if(s.crossing&&(s.p.to!==null||!['w','a','s','d'].includes(s.crossing.key)||neighbor(s.p.at,s.crossing.key)==null))s.crossing=null;
+   s.passKey=null;
    if(s.p.to!==null&&!nodes.includes(s.p.to))s.p=parked(s.p.at);
    s.orders=s.orders.filter(o=>byNode.has(o.from)&&byNode.has(o.to)&&handoffs[o.door]);
    if(s.encounter&&!s.orders.some(o=>o.id===s.encounter.id)){s.encounter=null;s.mode='city';}

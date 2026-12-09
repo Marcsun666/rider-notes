@@ -7,6 +7,7 @@ import {cash,shiftCash,ratings} from './session.js';
 import {el,button,link,disclosure,money,code} from './ui.js';
 import {handoffs,orderNote} from './handoffs.js';
 import {contactPhase} from './contact.js';
+import {grades,stationProgress,dutyOptions} from './station-life.js';
 
 const apps={work:['工作台','M3 7h18v13H3z M8 7V3h8v4 M4 12h16'],map:['地图','M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2z M9 3v15 M15 6v15'],chat:['消息','M3 4h18v13H9l-5 4v-4H3z M7 9h10 M7 12h7'],wallet:['账本','M4 3h15v18H4z M8 8h7 M8 12h7 M8 16h4'],station:['站务','M2 10l10-7 10 7 M5 9v12h14V9 M9 21v-8h6v8'],diary:['手记','M3 5h7l2 2 2-2h7v14h-7l-2 2-2-2H3z M12 7v13'],gpt:['GPT','M4 4h16v13H9l-4 4v-4H4z M8 8h8 M8 12h5']};
 function icon(path){
@@ -30,6 +31,7 @@ export function createPhone(read,cmd){
  let app='home',open=false,wide=false,selectedChat=null,shownRules=null,lastKey='',activeMap=null,routeLine=null,metersLine=null;
  let visitRequest=null;
  const threads=new Map(),drafts=new Map(),sending=new Map(),controllers=new Set();
+ const expandedStation=new Set();
  const paint=()=>{if(open)render();};
  const s=()=>read().s;
  const act=(label,run)=>button(label,run,'phone-action');
@@ -130,6 +132,30 @@ export function createPhone(read,cmd){
  }
  function rules(){
   const state=s(),area=el('div'),key=shownRules||state.theme;
+  const p=stationProgress(state),life=state.life;
+  const career=disclosure(themes[state.theme].station+' · '+grades[p.grade],
+   say('已送 '+p.orders+' 单，实际出车 '+p.shifts+' 班，完成值班 '+p.duties+' 次。'));
+  if(p.next){
+   career.append(say('申请'+grades[p.grade+1]+'需本站 '+p.next.orders+' 单、'+p.next.shifts+' 个有送达的班次'+(p.next.duties?'、'+p.next.duties+' 次值班':'')+'。'));
+   if(p.eligible&&p.atDesk)career.append(act('申请'+grades[p.grade+1],()=>cmd.station('promote')));
+  }
+  if(p.grade&&p.atDesk&&p.lastDuty!==state.day)for(const [id,label,min] of dutyOptions(p.grade))career.append(act(label+' · '+min+' 分钟',()=>cmd.station('duty',id)));
+  if(p.lastDuty===state.day)career.append(say('今天的值班已记上了。'));
+  if(!p.atDesk)career.append(say('清空餐箱后回本站，可办晋升和值班。'));
+  const cover=disclosure('事故与保障',say(state.theme==='red'&&state.job==='全职'?'本站全职骑手发生工作事故，向用工单位留存材料。':'配送途中发生事故，可以留存订单记录，请平台跟进职业伤害材料。'),
+   say('站内另有修车互助。3 元保 3 个游戏日，有效期内碰撞修车 12 元，可报销 8 元。'),link(...sourceLinks.protection));
+  if(life.coverUntil>=state.day)cover.append(say('修车互助已生效，到第 '+life.coverUntil+' 天收班。'));
+  else if(state.mode==='city'&&state.p.to===null&&!state.crossing&&cash(state)>=3)cover.append(act('付 3 元加入修车互助',()=>cmd.station('join')));
+  else cover.append(say('攒够 3 元，停到路边即可加入。'));
+  for(const entry of [...life.incidents].reverse()){
+   const n=byNode.get(entry.where)?.name||'路口';
+   cover.append(say('第 '+entry.day+' 天 '+clock(entry.at)+' · '+n+'　'+(entry.orders.length?'订单 '+entry.orders.map(code).join('、'):'当时没有在途单')));
+   if(entry.channel)cover.append(entry.filed?say(entry.channel+'已提交，等待跟进。'):act('提交'+entry.channel,()=>cmd.station('file',entry.id)));
+   if(entry.covered)cover.append(entry.paid?say('修车互助 8 元已到账。'):act('报销这次修车费',()=>cmd.station('repair',entry.id)));
+  }
+  for(const [id,pane] of [['career',career],['cover',cover]]){
+   pane.open=expandedStation.has(id);pane.ontoggle=()=>{if(pane.isConnected){if(pane.open)expandedStation.add(id);else expandedStation.delete(id);}};area.append(pane);
+  }
   const sel=el('select');sel.setAttribute('aria-label','查看哪个站的规则');for(const [k,v] of Object.entries(themes)){const o=el('option','',v.name+' · '+v.station);o.value=k;sel.append(o);}sel.value=key;sel.onchange=()=>{shownRules=sel.value;render();};
   area.append(sel,say('本局站规 · 游戏模拟数值'),stationTable(key),link(...sourceLinks[key]));
   if(state.theme==='orange')area.append(say('当前服务分　'+ratings(state).points));
@@ -138,6 +164,7 @@ export function createPhone(read,cmd){
  }
  function journal(){
   const state=s(),area=el('div');const n=needs(state);area.append(el('h3','','第 '+state.day+' 班'),say((weatherAt(state)==='rain'?'雨天':'晴天')+'　疲惫 '+n.fatigue+' / 100　饱腹 '+n.meal+' / 100'),act('收工结账',()=>cmd.endShift()));
+  if(state.playMode==='career'&&state.flags.goalReached)area.append(act('翻开六十元手记',cmd.goalReflection));
   for(const l of state.diary.slice(-40).reverse())area.append(say(l.at+'　'+l.text));return area;
  }
  function attribution(){

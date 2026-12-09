@@ -1,6 +1,6 @@
-# 骑手手记 Beta 2.0 部署
+# 骑手手记 Beta 2.1 部署
 
-版本为 `2.0.0-beta.1`，Cloudflare Worker 名为 `rider-notes-beta`。[游戏](https://rider-notes-beta.rider-notes-beta.workers.dev/) · [线上版本状态](https://rider-notes-beta.rider-notes-beta.workers.dev/api/status)
+版本为 `2.1.0-beta.1`，Cloudflare Worker 名为 `rider-notes-beta`。[游戏](https://ridernotes.pages.dev/) · [线上版本状态](https://ridernotes.pages.dev/api/status)
 
 ## 运行和发布
 
@@ -16,7 +16,13 @@ npm run dev -- --var OPENAI_MODEL:local
 
 ```sh
 npx wrangler deploy --dry-run
-npx wrangler deploy --keep-vars --message "骑手手记 Beta 2.0"
+npx wrangler deploy --keep-vars --message "骑手手记 Beta 2.1"
+```
+
+为短网址另部署同一份 public 资源。Pages 项目名为 ridernotes；其 /api 路由通过 GAME 服务绑定转给已上线的主 Worker。两个网址共用模型密钥与全站配额，浏览器存档和访客 Cookie 各按网址保存。发布新版本时依次更新这两处。
+
+```sh
+npx wrangler pages deploy --cwd short-site --branch main
 ```
 
 线上使用已有的 `OPENAI_API_KEY` 加密 Secret、型号变量 `OPENAI_MODEL=gpt-6.1-terra` 和 `SCENE_QUOTA` Durable Object。如需轮换密钥，用 Wrangler 的隐藏输入。开发用的 .dev.vars 已被 Git 忽略。[Workers Secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
@@ -41,4 +47,6 @@ npx wrangler deploy --keep-vars --message "骑手手记 Beta 2.0"
 
 ## 验收
 
-公开域名的首页应显示「骑手手记」，状态接口应显示 2.0.0-beta.1。桌面键盘和手机触屏各做一次从派单、取餐到交付、钱包、收工的流程。用「怎么交接？」验证无模型收费的备注核对。检查当面交付时手机只读、门外放餐能发消息、订单结束后只能查看。课堂演示入口为 /?demo=two-orders，取材页为 /sources.html。
+公开域名的首页应显示「骑手手记」，状态接口应显示 2.1.0-beta.1。桌面键盘和手机触屏各做一次从派单、取餐到交付、钱包、收工的流程。用「怎么交接？」验证无模型收费的备注核对。检查当面交付时手机只读、门外放餐能发消息、订单结束后只能查看。课堂演示入口为 /?demo=two-orders，取材页为 /sources.html。
+
+过桥验收覆盖三座桥的南北两个方向。开着地图、接单窗口和红灯提示分别停车观察，车流应继续移动。待绿灯后再起步，已在后台的标签页不补算离开期间的路程。

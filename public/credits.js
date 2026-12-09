@@ -1,6 +1,8 @@
 import {events} from './event-catalog.js';
 import {sourceLinks} from './rules.js';
 import {eventEvidence} from './evidence.js';
+export const designTeam=[['孙敬涵','AI 交互工程师'],['朱沛琳','叙事设计'],['卢子滢','创意总监'],['张周涵','游戏宣发'],['陈家惠','特稿记者']];
+export const specialThanks='GPT 6.2 Astra Ultra 1.5X';
 export const credits=[
  ['接单与送达时限','《收到》写朱大鹤记得同一趟路少了两分钟。原文写道：“又有两分钟从系统里消失了。”','手机同时列出取餐、送餐、等候和余量。路网、分钟数及费率均为本作模拟。','article'],
  ['信号灯与雨路','《收到》写魏莱在红灯路口见到的事故，《大雨》记录庚子在雨夜摔倒的经历。','路口相位、雨速以及闯红灯后的概率是剧情模拟。停车等灯耗去的时间和其它订单共用一只钟。','article'],
@@ -13,10 +15,15 @@ export const credits=[
  ['橙色站的慢出餐','上海普陀的报道提到商户慢出餐经核实后补时，服务分初始为 70。','报备后要等核实。补时 3 分钟、每单加减 1 分是本作设定。','orange'],
  ['红色站的两种岗位','2025 年签约报道分别交代全职劳动合同、五险一金及对兼职的保障安排。','两种岗位分册记班。收入公式、余量、评分与复核均为游戏规则。','red'],
  ['同时接两单','监管通报介绍平台对同时接单量等算法规则的调整。','玩家可以拒单，或者把两单的送达顺序对调。本作上限统一为两单。','common'],
- ['绕桩练习','上海普陀的技能赛包含电动车 S 弯和平稳性项目。','安全练车场采用原创路线。练习成绩单独记录。','course']
+ ['绕桩与双骑计时','上海普陀的技能赛包含电动车 S 弯和平稳性项目。','路过会遇到同行约骑。双车分道、赛道和头名 3 元奖金均为原创，奖金在账本单列。','course'],
+ ['带新人、调班与晋升','美团研究院记录了骑手、组长、副站长、站长的岗位路径，也记录了同事带新人认路。','游戏把报名、带教和午峰值班交给玩家。各站按送达、实际出车班数和值班记录决定游戏内晋升。','promotion'],
+ ['事故后的两笔账','上海试点文件说明，适用的职业伤害保障由平台缴费；劳动关系下的工伤保险另行处理。','站务保留事故时间、地点和订单号。修车互助是另设的虚构项目，模拟金额由本组设定。','protection'],
+ ['路边的门牌图和一阵雨','《导航》《大雨》写了门禁、认路困难和雨天送单。','路人问东门、去骑楼下避雨是原创偶遇。停留会占用手上订单的时间。','article']
 ];
 export const eventCredits=Object.entries(events).map(([id,e])=>[id+' '+e.title,eventEvidence[id]?.locator||e.source,(eventEvidence[id]?.fact||'')+' '+(eventEvidence[id]?.use||e.short),/原创家庭/.test(e.source)?null:'article']);
 export const makers=[
+ ['设计团队',designTeam.map(([name,role])=>name+' · '+role).join('　／　')],
+ ['特别鸣谢',specialThanks],
  ['城市与界面','本组编写路网、建筑几何、灯光和动作逻辑。ImageGen 用于生成原创交接背景和人物帧，游戏按地点、光线和交接状态组合画面。交互参考金融时报的新闻游戏，光影构图研究了 ustwo games 的纪念碑谷。','The Uber Game','https://ig.ft.com/uber-game/','Monument Valley','https://www.monumentvalleygame.com/mv1'],
  ['两岸地标','东方明珠取三脚斜撑和大小球体。对岸双塔采用 2001 年以前纽约原世贸中心两座方柱和北塔天线。两者并置、三座桥与桂渡慢行隧道均为虚构地理。','文旅部 · 东方明珠','https://sjfw.mct.gov.cn/site/dataservice/culdetails?curId=10&id=34847','原世贸中心历史资料','https://www.911memorial.org/learn/resources/world-trade-center-history'],
  ['像素字','标题、对白和门牌采用 TakWolf 等贡献者的 Fusion Pixel。时钟、金额和缺失字形由设备字体补足。','字体与许可','/type/OFL.txt','项目主页','https://github.com/TakWolf/fusion-pixel-font'],
