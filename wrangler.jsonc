@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rider-notes-beta",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api", "/api/*"]
+  },
+  "vars": {
+    "OPENAI_MODEL": "gpt-6.1-terra"
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "SCENE_QUOTA", "class_name": "SceneQuota" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["SceneQuota"] }
+  ],
+  "observability": { "enabled": false }
+}

@@ -1,0 +1,5 @@
+# The instructor-facing CSV uses RFC 4180 CRLF line endings.
+*.csv whitespace=cr-at-eol
+
+public/type/**/*.txt -whitespace
+public/type/OFL.txt -whitespace
