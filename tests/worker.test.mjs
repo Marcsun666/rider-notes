@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {stat} from 'node:fs/promises';
+import recording from '../public/audio/recording.json' with {type:'json'};
 import { handleRequest, SceneQuota, LIMITS } from "../worker.mjs";
 
 const host = "https://classroom.example";
@@ -17,6 +19,34 @@ const modelResponse = (text = MODEL_TEXT, status = "completed") => Response.json
   status, output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text }] }],
 });
 const never = () => assert.fail("不应调用外部模型");
+
+test('the audio manifest matches the shipped recording when the asset binding omits its length',async()=>{
+  const local=await stat(new URL('../public'+recording.path,import.meta.url));assert.equal(local.size,recording.bytes);
+  const env={ASSETS:{fetch:async()=>new Response(new Uint8Array([1,2,3]))}};
+  const r=await handleRequest(new Request(host+recording.path,{headers:{Range:'bytes=0-1'}}),env,never);
+  assert.equal(r.status,206);assert.equal(r.headers.get('Content-Range'),'bytes 0-1/'+local.size);
+  assert.deepEqual(new Uint8Array(await r.arrayBuffer()),new Uint8Array([1,2]));
+});
+
+test('audio supports mobile probes, seeks and suffix ranges without calling the model', async () => {
+  const bytes=Uint8Array.from({length:36},(_,i)=>i);
+  const env={ASSETS:{async fetch(request){
+    assert.equal(request.headers.has('Range'),false);
+    return new Response(request.method==='HEAD'?null:new ReadableStream({start(c){
+      for(let i=0;i<bytes.length;i+=4)c.enqueue(bytes.slice(i,i+4));c.close();
+    }}),{headers:{'Content-Type':'audio/mp4','Content-Length':String(bytes.length),'ETag':'"album"'}});
+  }}};
+  const get=(range,more={},method='GET')=>handleRequest(new Request(host+'/audio/background-lofis.m4a',
+    {method,headers:{...(range?{Range:range}:{}),...more}}),env,never);
+  for(const [range,start,end] of [['bytes=0-1',0,1],['bytes=7-16',7,16],['bytes=35-',35,35],['bytes=-7',29,35],['bytes=0-300',0,35]]){
+    const r=await get(range);assert.equal(r.status,206);assert.equal(r.headers.get('Content-Range'),'bytes '+start+'-'+end+'/36');
+    assert.deepEqual(new Uint8Array(await r.arrayBuffer()),bytes.slice(start,end+1));
+  }
+  assert.equal((await get('bytes=36-')).status,416);assert.equal((await get('bytes=-0')).status,416);
+  assert.equal((await get('bytes=0-1',{'If-Range':'"old"'})).status,200);
+  const r=await get();assert.deepEqual(new Uint8Array(await r.arrayBuffer()),bytes);
+  const head=await get(null,{},'HEAD');assert.equal(head.headers.get('Accept-Ranges'),'bytes');assert.equal(head.body,null);
+});
 
 test("status only exposes the three public fields and reflects valid configuration", async () => {
   for (const [env, configured] of [[{}, false], [online(), true], [online({ OPENAI_MODEL: "other" }), false]]) {

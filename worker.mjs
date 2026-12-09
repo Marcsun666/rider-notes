@@ -1,4 +1,5 @@
 import {remoteDoor} from './public/contact.js';
+import {soundtrack} from './soundtrack.mjs';
 import {chatLimits,letters,shortText,chatDay as shanghaiDate,factCheck} from './public/chat-limits.js';
 export {factCheck};
 const VERSION = "3.0.0-beta.1";
@@ -151,6 +152,7 @@ async function onlineReply(env,input,fetchUpstream){
 
 export async function handleRequest(request, env, fetchUpstream = fetch) {
   const url = new URL(request.url);
+  if (url.pathname === '/audio/background-lofis.m4a') return soundtrack(request,env.ASSETS);
   if (url.pathname !== "/api" && !url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
   if (url.pathname === "/api/status") {
     if (request.method !== "GET") return json({ error: "仅支持 GET" }, 405, { Allow: "GET" });

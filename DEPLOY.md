@@ -49,7 +49,7 @@ npx wrangler pages deploy --cwd short-site --branch main
 
 ## 音乐资源
 
-发布目录中的 `public/audio/background-lofis.m4a` 是整段音轨的网页副本，AAC 立体声约 48 kbps。响度调整已写入音轨。首次点击或按键后才分段请求，浏览器可以边下边播。原录音与解码临时文件留在发布目录外。Cloudflare Pages 和 Workers 的单个静态资源上限均为 25 MiB。[Pages 限制](https://developers.cloudflare.com/pages/platform/limits/) · [Workers 限制](https://developers.cloudflare.com/workers/platform/limits/)
+发布目录中的 `public/audio/background-lofis.m4a` 是整段音轨的网页副本，AAC 立体声约 48 kbps。响度调整已写入音轨。首次点击或按键后才分段请求，浏览器可以边下边播。音频路径经 Worker 返回 HTTP 206，支持 iOS 播放器的开头探测、续播及末尾字节请求。短网址的同名 Pages Function 转发到同一 Worker。[静态资源 Range 说明](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/#range-requests)替换音轨时一并更新同目录 recording.json 的字节数；测试会和实际文件核对。原录音与解码临时文件留在发布目录外。Cloudflare Pages 和 Workers 的单个静态资源上限均为 25 MiB。[Pages 限制](https://developers.cloudflare.com/pages/platform/limits/) · [Workers 限制](https://developers.cloudflare.com/workers/platform/limits/)
 
 ## 验收
 
