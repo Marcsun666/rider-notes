@@ -111,7 +111,7 @@ async function onlineReply(env, scene, labels, fetchUpstream) {
       instructions: INSTRUCTIONS,
       input: "游戏场次 " + scene + "。交接意图：" + labels.join("、"),
     }),
-    signal: AbortSignal.timeout(2400),
+    signal: AbortSignal.timeout(11000),
   });
   if (!resp.ok) return null;
   const data = await resp.json();

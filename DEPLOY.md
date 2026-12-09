@@ -38,6 +38,6 @@ npx wrangler secret put OPENAI_API_KEY
 
 2026 年 12 月 9 日核对的公开 Terra 型号中，`gpt-6.1-terra` 标准短上下文输入每百万 token 1 美元，输出 5 美元；旧款 GPT-5.6 Terra 为 2 美元和 12 美元。这里用较便宜的 6.1 **Flex** 同步请求，输入 0.50 美元、输出 2.50 美元。Batch 同为半价，适合异步任务。Flex 资源或模型权限不可用时，游戏采用本地台词。其他付费模型和标准价档不参与自动重试。[模型页](https://developers.openai.com/api/docs/models/gpt-6.1-terra) · [短上下文价格](https://developers.openai.com/api/docs/pricing?context-length=short) · [Flex 处理](https://developers.openai.com/api/docs/guides/flex-processing)
 
-在线尝试在共享计数器中预占，每分钟至多 40 次、每 UTC 日至多 200 次。超时设为 2.4 秒，每次至多 96 个输出 token。多个请求或重复提交会分别消耗额度；限额适用于整个公开站，无法保证每位参与者都分到一次调用。实际账单以 OpenAI 项目用量为准，已发出的超时请求可能产生费用。本地规则不消耗 OpenAI 额度。服务端 `OPENAI_MODEL` 必须与已核价格的 `gpt-6.1-terra` 一致。
+在线尝试在共享计数器中预占，每分钟至多 40 次、每 UTC 日至多 200 次。超时设为 11 秒，每次至多 96 个输出 token。多个请求或重复提交会分别消耗额度；限额适用于整个公开站，无法保证每位参与者都分到一次调用。实际账单以 OpenAI 项目用量为准，已发出的超时请求可能产生费用。本地规则不消耗 OpenAI 额度。服务端 `OPENAI_MODEL` 必须与已核价格的 `gpt-6.1-terra` 一致。
 
 课堂演示可用同一条消息分别检查配置正确、无密钥、额度用尽和断网时的体验。模型输出经服务端完成状态、文本类型、字数和内容检查，再作为纯文本显示。`store: false` 与发送固定意图有助于减少数据处理，供应商的留存安排仍以官方说明及账号设置为准。[Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create) · [数据处理](https://developers.openai.com/api/docs/guides/your-data) · [未满十八岁产品指引](https://developers.openai.com/api/docs/guides/safety-checks/under-18-api-guidance)

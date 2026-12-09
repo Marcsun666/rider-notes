@@ -161,7 +161,7 @@ export function playScene(api){
         try{
           response=await Promise.race([
             context.askCustomer?.(text,live.controller.signal),
-            new Promise(resolve=>{timeout=setTimeout(()=>{live.controller.abort();resolve(fallback);},6500);})
+            new Promise(resolve=>{timeout=setTimeout(()=>{live.controller.abort();resolve(fallback);},14000);})
           ]);
         } catch{response=fallback;}
         finally{clearTimeout(timeout);}
