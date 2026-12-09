@@ -9,7 +9,7 @@
     "run_worker_first": ["/api", "/api/*"]
   },
   "vars": {
-    "OPENAI_MODEL": "gpt-6.1-terra"
+    "OPENAI_MODEL": "gpt-6-luna"
   },
   "durable_objects": {
     "bindings": [

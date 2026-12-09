@@ -4,6 +4,26 @@ const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
 const bendAt=m=>.041*Math.sin(m/15)-.019*Math.sin(m/7.5);
 const bike=x=>({x,v:0,sideSpeed:0,steer:0,m:0,finished:null});
 export const duelPrize=3;
+export function raceEntry(s){
+ const life=s.life,career=s.playMode==='career',last=life.lastDuelDay||0;
+ // Older saves recorded finishes and the most recent entry, including an unfinished one.
+ const exits=s.diary.filter(l=>l.text==='提前离开赛道，回到原路。').length;
+ const recent=last&&life.settledDuelDay!==last?1:0;
+ const attempts=life.duelEntries??(life.races||0)+Math.max(exits,recent);
+ const next=last?last+(career?3:1):1,full=career&&attempts>=3;
+ return {attempts,next,full,available:!full&&s.day>=next};
+}
+export function enterDuel(s){
+ const entry=raceEntry(s);
+ if(!entry.available||s.mode!=='city'||s.p.to!==null||s.crossing)return false;
+ s.life.duelEntries=entry.attempts+1;s.life.lastDuelDay=s.day;return true;
+}
+export function raceSchedule(s){
+ const {attempts,next,full,available}=raceEntry(s);
+ if(full)return '职业生涯已参加 3 / 3 场，双骑赛已结束。';
+ const count='职业生涯已参加 '+attempts+' / 3 场。';
+ return count+(available?'现在可参赛，进场就计一次。':'下次可在第 '+next+' 天进场。');
+}
 export function duelGap(state){
  const difference=Math.round(state.meters-state.peerMeters);
  return difference===0?'并排':difference>0?'领先 '+difference+' 米':'落后 '+(-difference)+' 米';

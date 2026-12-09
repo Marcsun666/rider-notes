@@ -6,7 +6,7 @@ import {iso} from '../public/parcels.js';
 import {tickStreet,signal} from '../public/conditions.js';
 import {makeTraffic,advanceCar} from '../public/traffic.js';
 import {fresh,STORE,readSave,cash} from '../public/session.js';
-import {createDuel,settleDuel} from '../public/duel.js';
+import {createDuel,settleDuel,raceEntry,enterDuel} from '../public/duel.js';
 import {stationProgress,promote,doDuty,roadInvitation,joinCover,recordCollision,resolveIncident} from '../public/station-life.js';
 import {reflectionEntry} from '../public/reflection.js';
 import {sites} from '../public/city.js';
@@ -80,6 +80,22 @@ test('winning awards exactly three on the local ledger, second place and unfinis
  assert.match(reflectionEntry(s).memory,/3 元奖金/);
  assert.equal(settleDuel(s,{result:'先到',seconds:30}),null);assert.equal(s.receipts.length,1);
  s.day++;s.life.lastDuelDay=s.day;assert.equal(settleDuel(s,{result:'后到',seconds:39}),0);assert.equal(cash(s),61);assert.equal(s.life.races,2);
+});
+test('career entries on game days 1, 4 and 7 exhaust the lifetime card even after quitting, switching stations and reloading',()=>{
+ let s=fresh();s.playMode='career';
+ const restore=()=>{s=readSave({getItem:k=>k===STORE+'.career'?JSON.stringify(s):null},'career');};
+ assert.ok(enterDuel(s));restore();assert.equal(raceEntry(s).attempts,1);
+ for(const day of [1,2,3]){s.day=day;assert.equal(enterDuel(s),false);}
+ s.theme='red';s.day=4;assert.ok(enterDuel(s));assert.equal(settleDuel(s,{result:'先到',seconds:31}),3);
+ s.day=6;assert.equal(enterDuel(s),false);s.day=7;assert.ok(enterDuel(s));restore();s.day=30;
+ assert.equal(raceEntry(s).full,true);assert.equal(enterDuel(s),false);assert.equal(raceEntry(s).attempts,3);
+ const sand=fresh();for(let day=1;day<=5;day++){sand.day=day;assert.ok(enterDuel(sand));assert.equal(enterDuel(sand),false);}
+});
+test('older careers count finished heats and logged exits before accepting any new entry',()=>{
+ const s=fresh();delete s.playMode;s.life.races=2;s.life.lastDuelDay=8;s.life.settledDuelDay=6;s.day=20;
+ s.diary=[{at:'10:00',text:'提前离开赛道，回到原路。'}];
+ const restored=readSave({getItem:()=>JSON.stringify(s)},'career');
+ assert.equal(restored.playMode,'career');assert.ok(raceEntry(restored).full);assert.equal(enterDuel(restored),false);
 });
 test('the opponent can finish independently; acceleration, coasting, wet braking and steering respond at fixed timesteps',()=>{
  const dry=createDuel(),wet=createDuel({rain:true});let a,b;

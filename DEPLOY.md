@@ -1,6 +1,6 @@
 # 骑手手记 Beta 2.1 部署
 
-版本为 `2.1.0-beta.1`，Cloudflare Worker 名为 `rider-notes-beta`。[游戏](https://ridernotes.pages.dev/) · [线上版本状态](https://ridernotes.pages.dev/api/status)
+版本为 `2.1.0-beta.2`，Cloudflare Worker 名为 `rider-notes-beta`。[游戏](https://ridernotes.pages.dev/) · [线上版本状态](https://ridernotes.pages.dev/api/status)
 
 ## 运行和发布
 
@@ -25,28 +25,30 @@ npx wrangler deploy --keep-vars --message "骑手手记 Beta 2.1"
 npx wrangler pages deploy --cwd short-site --branch main
 ```
 
-线上使用已有的 `OPENAI_API_KEY` 加密 Secret、型号变量 `OPENAI_MODEL=gpt-6.1-terra` 和 `SCENE_QUOTA` Durable Object。如需轮换密钥，用 Wrangler 的隐藏输入。开发用的 .dev.vars 已被 Git 忽略。[Workers Secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
+线上使用已有的 `OPENAI_API_KEY` 加密 Secret、型号变量 `OPENAI_MODEL=gpt-6-luna` 和 `SCENE_QUOTA` Durable Object。如需轮换密钥，用 Wrangler 的隐藏输入。开发用的 .dev.vars 已被 Git 忽略。[Workers Secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
+
+这次切换到 Luna 沿用原项目密钥。顾客角色与交接规则仍由 `worker.mjs` 每次随请求发送，字数要求改为 30 字。以后切换型号须同步更新 Worker 的型号校验、Wrangler 的环境变量和测试，再部署后端。[Luna 模型说明](https://developers.openai.com/api/docs/models/gpt-6-luna)
 
 ## 顾客消息与用量
 
 | 请求 | 实际行为 |
 | --- | --- |
 | GET /api/status | 返回 provider、configured、version。configured 表示型号、密钥和限额绑定均已配置。 |
-| GET /api/visit | 发送第一条开放消息前建立同源签名访客凭据。 |
+| GET /api/visit | 发送第一条消息前建立同源签名访客凭据。 |
 | POST /api/scene | 发出 text、scene、theme、order、handoff、phase 和少量历史。phase 为 route 或 remote。顾客已在场的交接由前端直接完成。 |
 
-玩家发出的气泡即时显示。站规、已有订单备注和出处用固定事实回复。其他合适的内容向 OpenAI Responses API 发起一次 Terra Flex 请求，最多 96 个输出 token，服务端超时 27 秒。输入最多 160 字，加至多四条、每条 100 字的历史，请求体上限 4 KiB。服务端检查私人信息、订单约定及返回文本。断网、限额、模型超时、服务异常或输出不合适时接用本地对白。平台不会替玩家购买评分或承诺退款。聊天原文保存在本次打开的页面内存，发给模型的请求带 store:false。额度存储仅保留轮换标识、去重摘要与计数。[Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create) · [数据处理](https://developers.openai.com/api/docs/guides/your-data)
+玩家发出的气泡即时显示。站规、已有订单备注和出处用固定事实回复。其他合适的内容向 OpenAI Responses API 发起一次 Luna Flex 请求，最多 64 个输出 token，交付文本最多 30 字，服务端超时 27 秒。输入最多 30 字，加至多四条、每条 30 字的历史，请求体上限 4 KiB。服务端检查私人信息、订单约定及返回文本。断网、限额、模型超时、服务异常或输出不合适时接用本地对白。平台不会替玩家购买评分或承诺退款。聊天原文保存在本次打开的页面内存，发给模型的请求带 store:false。额度存储仅保留轮换标识、去重摘要与计数。[Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create) · [数据处理](https://developers.openai.com/api/docs/guides/your-data)
 
-| 计数口径 | 最高模型尝试 |
+| 计数口径 | 上限 |
 | --- | --- |
-| 一个浏览器 / 上海自然日 | 10 次 |
-| 同一网络 / 上海自然日 | 24 次 |
+| 一个浏览器 / 上海自然日 | 50 条顾客消息，含事实核对和离线对白。聊满后次日恢复。 |
+| 同一网络 / 上海自然日 | 50 次模型请求 |
 | 整个站点 | 每分钟 12 次，每日 60 次，每月 500 次 |
 
-每次调用前原子预占额度。超时也算一次，不自动重试。同一访客同一天针对同一订单重复发送相同文字不会再次计费。学校共用网络会共享 24 次额度，学生仍可继续玩。访客标识对应浏览器，换设备会产生另一标识。预算估算按每次 0.02 美元预留，500 次合计 10 美元，为用户每月 20 美元的项目预算留下余量。运行时约束是调用次数、固定模型与输入输出上限；其他程序的调用由 OpenAI 项目账单统计。[Terra 型号](https://developers.openai.com/api/docs/models/gpt-6.1-terra) · [价格](https://developers.openai.com/api/docs/pricing) · [Flex 处理](https://developers.openai.com/api/docs/guides/flex-processing)
+每次调用前原子预占额度。超时也算一次，不自动重试。同一访客同一天针对同一订单重复发送相同文字不会再次计费。学校共用网络会共享 50 次模型额度，学生仍可继续玩。访客标识对应浏览器，换设备会产生另一标识。预算估算按每次 0.02 美元预留，500 次合计 10 美元，为用户每月 20 美元的项目预算留下余量。运行时约束是调用次数、固定模型与输入输出上限；其他程序的调用由 OpenAI 项目账单统计。[Luna 型号](https://developers.openai.com/api/docs/models/gpt-6-luna) · [价格](https://developers.openai.com/api/docs/pricing) · [Flex 处理](https://developers.openai.com/api/docs/guides/flex-processing)
 
 ## 验收
 
-公开域名的首页应显示「骑手手记」，状态接口应显示 2.1.0-beta.1。桌面键盘和手机触屏各做一次从派单、取餐到交付、钱包、收工的流程。用「怎么交接？」验证无模型收费的备注核对。检查当面交付时手机只读、门外放餐能发消息、订单结束后只能查看。课堂演示入口为 /?demo=two-orders，取材页为 /sources.html。
+公开域名的首页应显示「骑手手记」，状态接口应显示 2.1.0-beta.2。桌面键盘和手机触屏各做一次从派单、取餐到交付、钱包、收工的流程。用「怎么交接？」验证无模型收费的备注核对。检查当面交付时手机只读、门外放餐能发消息、订单结束后只能查看。课堂演示入口为 /?demo=two-orders，取材页为 /sources.html。
 
 过桥验收覆盖三座桥的南北两个方向。开着地图、接单窗口和红灯提示分别停车观察，车流应继续移动。待绿灯后再起步，已在后台的标签页不补算离开期间的路程。

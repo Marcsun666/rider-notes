@@ -8,6 +8,8 @@ import {el,button,link,disclosure,money,code} from './ui.js';
 import {handoffs,orderNote} from './handoffs.js';
 import {contactPhase} from './contact.js';
 import {grades,stationProgress,dutyOptions} from './station-life.js';
+import {raceSchedule} from './duel.js';
+import {chatLimits,letters,shortText,chatDay,dailyChatCount,reserveChat} from './chat-limits.js';
 
 const apps={work:['工作台','M3 7h18v13H3z M8 7V3h8v4 M4 12h16'],map:['地图','M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2z M9 3v15 M15 6v15'],chat:['消息','M3 4h18v13H9l-5 4v-4H3z M7 9h10 M7 12h7'],wallet:['账本','M4 3h15v18H4z M8 8h7 M8 12h7 M8 16h4'],station:['站务','M2 10l10-7 10 7 M5 9v12h14V9 M9 21v-8h6v8'],diary:['手记','M3 5h7l2 2 2-2h7v14h-7l-2 2-2-2H3z M12 7v13'],gpt:['GPT','M4 4h16v13H9l-4 4v-4H4z M8 8h8 M8 12h5']};
 function icon(path){
@@ -32,6 +34,8 @@ export function createPhone(read,cmd){
  let visitRequest=null;
  const threads=new Map(),drafts=new Map(),sending=new Map(),controllers=new Set();
  const expandedStation=new Set();
+ let storage;try{storage=localStorage;}catch{}
+ let shownChatDay='';
  const paint=()=>{if(open)render();};
  const s=()=>read().s;
  const act=(label,run)=>button(label,run,'phone-action');
@@ -94,28 +98,38 @@ export function createPhone(read,cmd){
   if(!contactPhase(state,o.id)){
    area.append(say(!state.orders.some(a=>a.id===o.id)?'订单已结束。':state.encounter?.shop?'正在窗口取餐。':'正在现场交接。'));return area;
   }
-  const form=el('form','composer'),input=el('input');input.type='text';input.maxLength=160;input.placeholder='给顾客发消息';input.setAttribute('aria-label','给顾客发消息');input.value=drafts.get(o.id)||'';
-  input.oninput=()=>drafts.set(o.id,input.value);
-  const send=el('button','send','发送');send.type='submit';send.disabled=sending.has(o.id);
-  form.append(input,send);form.onsubmit=e=>{e.preventDefault();if(!input.value.trim()||sending.has(o.id))return;sendMessage(o,input.value.trim());};area.append(form);return area;
+  const form=el('form','composer'),input=el('input'),meter=el('p','chat-count'),send=el('button','send','发送');
+  shownChatDay=chatDay(Date.now());
+  input.type='text';input.placeholder='给顾客发消息';input.setAttribute('aria-label','给顾客发消息');input.value=drafts.get(o.id)||'';
+  meter.id='chat-count';input.setAttribute('aria-describedby',meter.id);send.type='submit';
+  function update(){
+   const n=letters(input.value).length,remaining=Math.max(0,chatLimits.daily-dailyChatCount(storage,chatDay(Date.now())));
+   meter.textContent=n+' / '+chatLimits.chars+' 字　'+(remaining?'今天还可发 '+remaining+' 次':'今天已聊满');
+   send.disabled=!input.value.trim()||n>chatLimits.chars||!remaining||sending.has(o.id);
+  }
+  function limit(composing){if(!composing)input.value=shortText(input.value);drafts.set(o.id,input.value);update();}
+  input.oninput=e=>limit(e.isComposing);input.oncompositionend=()=>limit(false);update();
+  form.append(input,send);form.onsubmit=e=>{e.preventDefault();if(send.disabled||letters(input.value).length>chatLimits.chars)return;sendMessage(o,input.value.trim());};area.append(form,meter);return area;
  }
  async function sendMessage(order,text){
   const phase=contactPhase(s(),order.id);if(!phase||sending.has(order.id))return;
   const thread=threads.get(order.id),pending=new AbortController();controllers.add(pending);
-  const history=thread.filter(x=>!x.error).slice(-4).map(x=>({role:x.role,text:x.text.slice(0,100)}));
-  thread.push({role:'user',text});drafts.delete(order.id);sending.set(order.id,pending);paint();const timer=setTimeout(()=>pending.abort(),33000);
+  const history=thread.filter(x=>!x.error).slice(-4).map(x=>({role:x.role,text:shortText(x.text)}));
+  sending.set(order.id,pending);const timer=setTimeout(()=>pending.abort(),33000);
   try{
+   if(!await reserveChat(storage)){thread.push({role:'notice',error:true,text:'今天已聊满50次，明天再来。'});return;}
+   thread.push({role:'user',text});drafts.delete(order.id);paint();
    let reply;
    if(navigator.onLine===false)reply={reply:localReply(text,order.door),mode:'local'};
    else{
     await initVisit();const resp=await fetch('/api/scene',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,history,order:order.id,handoff:order.door,phase,theme:order.theme,scene:'D09'}),signal:pending.signal});
-    if(!resp.ok&&resp.status<500&&resp.status!==429){const data=await resp.json();thread.at(-1).error=true;thread.push({role:'notice',error:true,text:data.error||'发送失败，请改写后重发。'});return;}
+    if(!resp.ok&&resp.status<500){const data=await resp.json();thread.at(-1).error=true;thread.push({role:'notice',error:true,text:data.error||'发送失败，请改写后重发。'});return;}
     if(!resp.ok)throw Error('unavailable');reply=await resp.json();if(typeof reply.reply!=='string')throw Error('unavailable');
    }
-   const labels={visitor:'今天的 10 次在线回复已用完',network:'当前网络的课堂额度已用完',quota:'站点在线额度已用完',repeat:'这句话已处理'};
+   const labels={network:'当前网络的课堂额度已用完',quota:'站点在线额度已用完',repeat:'这句话已处理'};
    const label=reply.mode==='local'?(labels[reply.reason]||'网络或服务暂不可用')+' · 本地对白':reply.mode==='fact'?'按订单与站规核对':'';
-   thread.push({role:'assistant',text:reply.reply,modeLabel:label});
-  }catch{thread.push({role:'assistant',text:localReply(text,order.door),modeLabel:'网络或服务暂不可用 · 本地对白'});}
+   thread.push({role:'assistant',text:shortText(reply.reply),modeLabel:label});
+  }catch{thread.push({role:'assistant',text:shortText(localReply(text,order.door)),modeLabel:'网络或服务暂不可用 · 本地对白'});}
   finally{clearTimeout(timer);controllers.delete(pending);if(sending.get(order.id)===pending){sending.delete(order.id);if(app==='chat'&&selectedChat===order.id)paint();}}
  }
  function ledger(){
@@ -156,6 +170,7 @@ export function createPhone(read,cmd){
   for(const [id,pane] of [['career',career],['cover',cover]]){
    pane.open=expandedStation.has(id);pane.ontoggle=()=>{if(pane.isConnected){if(pane.open)expandedStation.add(id);else expandedStation.delete(id);}};area.append(pane);
   }
+  if(state.playMode==='career')area.append(disclosure('双骑报名记录',say(raceSchedule(state)),say('两场至少隔三个游戏日。退出也计一次；普通绕桩可以随时练。')));
   const sel=el('select');sel.setAttribute('aria-label','查看哪个站的规则');for(const [k,v] of Object.entries(themes)){const o=el('option','',v.name+' · '+v.station);o.value=k;sel.append(o);}sel.value=key;sel.onchange=()=>{shownRules=sel.value;render();};
   area.append(sel,say('本局站规 · 游戏模拟数值'),stationTable(key),link(...sourceLinks[key]));
   if(state.theme==='orange')area.append(say('当前服务分　'+ratings(state).points));
@@ -190,6 +205,7 @@ export function createPhone(read,cmd){
  }
  function tick(){
   if(!open)return;const state=s();document.querySelector('#phone-clock').textContent=clock(state.minute);
+  if(app==='chat'&&shownChatDay&&shownChatDay!==chatDay(Date.now())){shownChatDay=chatDay(Date.now());render();}
   if(app==='map'&&activeMap){const k=[state.p.at,state.p.to,Math.round(state.p.t*22),state.activeId,state.waypoint].join('.');
    if(k!==lastKey){updateMap();lastKey=k;}}
  }

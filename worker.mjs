@@ -1,9 +1,9 @@
 import {remoteDoor} from './public/contact.js';
-const VERSION = "2.1.0-beta.1";
-const MODEL = "gpt-6.1-terra";
+import {chatLimits,letters,shortText,chatDay as shanghaiDate} from './public/chat-limits.js';
+const VERSION = "2.1.0-beta.2";
+const MODEL = "gpt-6-luna";
 // Reserve before every upstream attempt, including timeouts. No automatic paid retries.
-export const LIMITS = Object.freeze({ browserDay:10, networkDay:24, minute:12, day:60, month:500, reserveCents:2 });
-const shanghaiDate=ms=>new Date(ms+8*3600000).toISOString().slice(0,10);
+export const LIMITS = Object.freeze({ browserDay:chatLimits.daily, networkDay:50, minute:12, day:60, month:500, reserveCents:2 });
 const UUID=/^[a-f0-9-]{36}$/i;
 const THEMES = new Set(["yellow", "orange", "red", "meituan", "taobao", "jd"]);
 const SCENE = /^(D(0[1-9]|1[0-9]|2[0-8])|B0[23]|E0[12])$/;
@@ -11,7 +11,7 @@ const INSTRUCTIONS =
   "你演课堂叙事游戏里的普通收餐顾客。你将收到一份虚构订单的交接约定及最近几句对话。约定优先，别声称改变了订单、评分或收据。" +
   "用一到两句自然的简体中文回应对方，口吻温和但允许犹豫或不满意。" +
   "只谈本次交餐。别索要姓名、联系方式、地址或付款，别提供奖惩、退款或评分承诺。" +
-  "不发链接，不建议危险行为，不作人身评价。不超过45个汉字。";
+  "不发链接，不建议危险行为，不作人身评价。回复含标点最多30个字。";
 const INTENTS = [
   [/洒|撒了|漏|打翻|破了|损坏|破损/, "餐品有渗漏", "我先从袋外看一下。麻烦你跟店里确认一下能怎样处理。"],
   [/打包|重做|补送|补一份|联系店|联络店/, "联系商家或补送", "好，你先问问店里。我想知道下一份大概什么时候能送到。"],
@@ -65,10 +65,10 @@ async function readInput(request) {
     if (!body || typeof body.text !== "string" || typeof body.theme !== "string" || typeof body.scene !== "string") return { status: 400 };
     const text = body.text.trim();
     const scene = body.scene.toUpperCase();
-    if (!text || Array.from(text).length > 160 || !THEMES.has(body.theme) || !SCENE.test(scene)) return { status: 400 };
+    if (!text || letters(text).length > chatLimits.chars || !THEMES.has(body.theme) || !SCENE.test(scene)) return { status: 400 };
     if(body.phase!=='route'&&(body.phase!=='remote'||!remoteDoor(body.handoff)))return {status:409};
     const recent=Array.isArray(body.history)?body.history.slice(-4):[];
-    const history=recent.filter(x=>x&&['user','assistant'].includes(x.role)&&typeof x.text==='string'&&!SENSITIVE.test(x.text)).map(x=>({role:x.role,content:x.text.slice(0,100)}));
+    const history=recent.filter(x=>x&&['user','assistant'].includes(x.role)&&typeof x.text==='string'&&!SENSITIVE.test(x.text)).map(x=>({role:x.role,content:shortText(x.text)}));
     const notes={recycling:'可以询问是否顺手带垃圾，骑手可以婉拒，不保证评分',bell:'请发文字，不要敲门，住户亲自出来',gate:'等在单元门廊',change:'先核对楼号',meeting:'只发消息，前台代收',door:'当面递餐',quiet:'请轻放门口矮凳，不敲门',desk:'前台代收',downstairs:'约在单元门口',ward:'在门诊交接台碰面',lift:'上楼后当面交接'};
     return {text,scene,history,handoff:notes[body.handoff]?body.handoff:'door',note:notes[body.handoff]||'当面协商交接',order:Number.isSafeInteger(body.order)?body.order:0,theme:body.theme};
   } catch {
@@ -93,15 +93,15 @@ async function visitor(request,env){
  return {id,key,headers:{'Set-Cookie':'rider_visit='+id+'.'+sig+'; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=2592000'}};
 }
 export function factCheck(input){
- if(/站规|扣款|奖惩|五险|补贴|算法|派单规则|申诉|配送费|服务分|骑手评分|平台规则|补几分钟|多少钱一单/.test(input.text))return '我是收餐人，看不到你的结算。手机「站务」里有本班的时效和奖惩，送达后的钱可以在「账本」逐笔核对。';
+ if(/站规|扣款|奖惩|五险|补贴|算法|派单规则|申诉|配送费|服务分|骑手评分|平台规则|补几分钟|多少钱一单/.test(input.text))return '站规看手机「站务」，配送费在「账本」里核对。';
  if(/原文|出处|作者|哪一节|引用/.test(input.text))return '手机「GPT」里可以按场景查原文、作者和章节。';
- if(/放哪|放哪里|要不要敲门|怎么交接|能敲门吗/.test(input.text))return '这单的备注是“'+input.note+'”。按这个交接就行。';
+ if(/放哪|放哪里|要不要敲门|怎么交接|能敲门吗/.test(input.text))return input.note+'。';
  return null;
 }
 export class SceneQuota {
  constructor(state){this.storage=state.storage;}
  async fetch(request){
-  const {client,network,mark}=await request.json();
+  const {client,network,mark,fact}=await request.json();
   const now=Date.now(),day=shanghaiDate(now),month=day.slice(0,7),minute=Math.floor(now/60000);
   const reason=await this.storage.transaction(async txn=>{
    const b=await txn.get('beta2')||{};
@@ -109,8 +109,15 @@ export class SceneQuota {
    if(b.day!==day){b.day=day;b.dayCount=0;b.clients={};b.networks={};}
    if(b.minute!==minute){b.minute=minute;b.minuteCount=0;}
    const previous=b.clients[client]||[];
+   // Use a bounded set of daily buckets for free and paid dialogue combined.
+   const bucketKey='dialog:'+client.slice(0,3);
+   let group=await txn.get(bucketKey);
+   if(group?.day!==day)group={day,counts:{}};
+   const count=group.counts[client]??previous.length;
+   if(count>=LIMITS.browserDay)return 'visitor';
+   group.counts[client]=count+1;await txn.put(bucketKey,group);
+   if(fact)return '';
    if(previous.includes(mark))return 'repeat';
-   if(previous.length>=LIMITS.browserDay)return 'visitor';
    if((b.networks[network]||0)>=LIMITS.networkDay)return 'network';
    if(b.monthCount>=LIMITS.month||b.dayCount>=LIMITS.day||b.minuteCount>=LIMITS.minute)return 'quota';
    b.clients[client]=[...previous,mark];b.networks[network]=(b.networks[network]||0)+1;
@@ -128,7 +135,7 @@ async function onlineReply(env,input,fetchUpstream){
       service_tier: "flex",
       reasoning: { effort: "none" },
       store: false,
-      max_output_tokens: 96,
+      max_output_tokens: 64,
       instructions: INSTRUCTIONS + " 本单约定：" + input.note,
       input: [...input.history,{role:"user",content:input.text}],
     }),
@@ -143,7 +150,7 @@ async function onlineReply(env,input,fetchUpstream){
   const reply = content.map(part => typeof part.text === "string" ? part.text : "").join("").trim();
   if(input.handoff==='quiet'&&/请敲|敲两|敲一下|按门铃|敲门叫我/.test(reply))return null;
   if(/罚款|扣[你钱]|给你五星|已经给.*好评|退款成功|报备成功|奖励.*元/.test(reply))return null;
-  if (!reply || Array.from(reply).length > 80 || SENSITIVE.test(reply) || UNFIT_REPLY.test(reply) || !/[\u3400-\u9fff]/u.test(reply)) return null;
+  if (!reply || letters(reply).length > chatLimits.chars || SENSITIVE.test(reply) || UNFIT_REPLY.test(reply) || !/[\u3400-\u9fff]/u.test(reply)) return null;
   return reply;
 }
 
@@ -163,12 +170,12 @@ export async function handleRequest(request, env, fetchUpstream = fetch) {
   const origin = request.headers.get("Origin");
   if ((origin && origin !== url.origin) || request.headers.get("Sec-Fetch-Site") === "cross-site") return json({ error: "只接受本站的请求" }, 403);
   const input = await readInput(request);
-  if (input.status) return json({ error: input.status===409?"当面可以直接交谈。路上或顾客不便见面时可以发消息。":"请使用有效的文字、场次和站点，最多160字" }, input.status);
+  if (input.status) return json({ error: input.status===409?"当面可以直接交谈。路上或顾客不便见面时可以发消息。":"请输入有效的订单消息，每条最多30字。" }, input.status);
   const intents = INTENTS.filter(([pattern]) => pattern.test(input.text)).slice(0, 4);
   const fallback = { reply: intents[0]?.[2] ?? DEFAULT_REPLY, mode: "local" };
   if (SENSITIVE.test(input.text)) return json({error:"请只写虚构的交餐情况，删去私人信息后再发。"},422);
-  const fact=factCheck(input);if(fact)return json({reply:fact,mode:'fact'});
-  if(!isConfigured(env))return json({...fallback,reason:'unavailable'});
+  const fact=factCheck(input);
+  if(!isConfigured(env))return json(fact?{reply:fact,mode:'fact'}:{...fallback,reason:'unavailable'});
   const person=await visitor(request,env);
   try{
     const day=shanghaiDate(Date.now());
@@ -177,14 +184,17 @@ export async function handleRequest(request, env, fetchUpstream = fetch) {
       digest(person.key,'client|'+day+'|'+person.id),digest(person.key,'net|'+day+'|'+ip),
       digest(person.key,'request|'+day+'|'+input.order+'|'+input.handoff+'|'+input.text.replace(/\s/g,''))]);
     const quota=env.SCENE_QUOTA.get(env.SCENE_QUOTA.idFromName('classroom'));
-    const permission=await quota.fetch('https://internal/reserve',{method:'POST',body:JSON.stringify({client,network,mark})});
+    const permission=await quota.fetch('https://internal/reserve',{method:'POST',body:JSON.stringify({client,network,mark,...(fact?{fact:true}:{})})});
     if(permission.status!==204){
-      const data=await permission.json().catch(()=>({}));return json({...fallback,reason:data.reason||'quota'},200,person.headers);
+      const data=await permission.json().catch(()=>({}));
+      if(data.reason==='visitor')return json({reason:'visitor',error:'今天已聊满50次，明天再来。'},429,person.headers);
+      return json({...fallback,reason:data.reason||'quota'},200,person.headers);
     }
+    if(fact)return json({reply:fact,mode:'fact'},200,person.headers);
     const reply=await onlineReply(env,input,fetchUpstream);
     if(reply)return json({reply,mode:'online'},200,person.headers);
   }catch{}
-  return json({...fallback,reason:'unavailable'},200,person.headers);
+  return json(fact?{reply:fact,mode:'fact'}:{...fallback,reason:'unavailable'},200,person.headers);
 }
 
 export default { fetch: (request, env) => handleRequest(request, env) };

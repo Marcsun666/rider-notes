@@ -48,6 +48,7 @@ export function readSave(storage,mode="sandbox"){
   if(saved?.version===2&&themes[saved.theme]&&nodes.includes(saved.p?.at)&&Array.isArray(saved.orders)&&Array.isArray(saved.receipts)){
    const s={...fresh(saved.theme,saved.shift in times?saved.shift:'lunch'),...saved};
    s.life={...newStationLife(),...saved.life};
+   s.playMode=mode==='career'?'career':'sandbox';
    s.trafficMinute=Number.isFinite(saved.trafficMinute)?saved.trafficMinute:s.minute;
    if(s.crossing&&(s.p.to!==null||!['w','a','s','d'].includes(s.crossing.key)||neighbor(s.p.at,s.crossing.key)==null))s.crossing=null;
    s.passKey=null;

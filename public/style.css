@@ -59,6 +59,7 @@ button:hover{filter:brightness(1.045)}#heading{position:absolute;top:max(var(--e
 .race-readout{display:flex;justify-content:center;gap:12px;margin:0 0 7px;font-variant-numeric:tabular-nums}
 .paper .article-line{margin:20px 0 3px;border-left:4px solid #ad7954;background:#e7ddc2;padding:9px 13px;font:normal 24px var(--pixel)}.paper .quote-by{margin-top:5px;color:#53645a}.reflection-note{display:block;resize:vertical;margin:6px 0 9px;width:100%;font:inherit;color:var(--ink);background:#fff9e7;border:1px solid #a49e84;border-radius:9px;padding:8px 11px}
 .race-keys button{touch-action:none;user-select:none}.race-keys button[aria-pressed=true]{background-color:#efcb89}
+.chat-count{font-size:16px;color:#4e6457;margin:2px 0 0}
 #dock.timed-course{background-color:#ebe8d0b8}.timed-course .race-readout{align-items:baseline;background:#354c48;color:#f4e8ca;gap:12px 18px;border-radius:8px;padding:7px 12px;margin:7px 0 10px;flex-wrap:wrap}
 .race-readout b{font:normal 17px/1.2 var(--pixel)}.race-readout .race-speed{font-size:23px}.race-readout .race-rank{color:#ffce94}
 .finish-ticket{display:grid;gap:6px;margin:12px 0 17px;padding:16px 20px;border-left:6px solid #c88b60;background:#e6e1c9}.finish-ticket strong{font:normal 34px/1.15 var(--pixel)}.finish-ticket b{margin-top:6px;color:#775035;font-size:22px}

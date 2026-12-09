@@ -27,6 +27,6 @@ export const makers=[
  ['城市与界面','本组编写路网、建筑几何、灯光和动作逻辑。ImageGen 用于生成原创交接背景和人物帧，游戏按地点、光线和交接状态组合画面。交互参考金融时报的新闻游戏，光影构图研究了 ustwo games 的纪念碑谷。','The Uber Game','https://ig.ft.com/uber-game/','Monument Valley','https://www.monumentvalleygame.com/mv1'],
  ['两岸地标','东方明珠取三脚斜撑和大小球体。对岸双塔采用 2001 年以前纽约原世贸中心两座方柱和北塔天线。两者并置、三座桥与桂渡慢行隧道均为虚构地理。','文旅部 · 东方明珠','https://sjfw.mct.gov.cn/site/dataservice/culdetails?curId=10&id=34847','原世贸中心历史资料','https://www.911memorial.org/learn/resources/world-trade-center-history'],
  ['像素字','标题、对白和门牌采用 TakWolf 等贡献者的 Fusion Pixel。时钟、金额和缺失字形由设备字体补足。','字体与许可','/type/OFL.txt','项目主页','https://github.com/TakWolf/fusion-pixel-font'],
- ['顾客对白','OpenAI GPT-6.1 Terra Flex 生成当前订单的顾客回复。每个浏览器每天最多 10 次在线回复，站规和订单备注先在本地核对。全站每月最多 500 次模型请求；网络、服务或额度不足时使用本组对白。聊天不会写入研究库；请只输入虚构情况。','OpenAI','https://openai.com/']
+ ['顾客对白','OpenAI GPT-6 Luna Flex 生成当前订单的顾客回复。每个浏览器每天最多发 50 条，每条输入与回复各限 30 字，站规和订单备注先在本地核对。全站每月最多 500 次模型请求；网络、服务或额度不足时使用本组对白。聊天不会写入研究库；请只输入虚构情况。','OpenAI','https://openai.com/']
 ];
 export {sourceLinks};

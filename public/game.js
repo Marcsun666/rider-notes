@@ -11,7 +11,7 @@ import {createStreet} from './streets.js';
 import {frontage} from './frontage.js';
 import {openEvent,events} from './events.js';
 import {createRide} from './ride.js';
-import {createDuel,settleDuel,duelPrize,duelGap} from './duel.js';
+import {createDuel,settleDuel,duelPrize,duelGap,raceEntry,enterDuel,raceSchedule} from './duel.js';
 import {joinCover,doDuty,promote,recordCollision,resolveIncident,roadInvitation} from './station-life.js';
 import {openPrologue,drawOpening} from './opening.js';
 import {designTeam,specialThanks} from './credits.js';
@@ -166,12 +166,13 @@ function citySheet(){
  if(!o){
   actions.push([s.offer?'看这份派单':'看看附近的单',offerOrder,'primary']);
   if(here?.kind==='course'){
-   actions.push(['进场练绕桩',beginRace]);if(!s.offer&&!s.life.roadEvent&&s.life.lastDuelDay!==s.day)actions.push(['双骑计时 · 头名 3 元',beginDuel]);
+   actions.push(['进场练绕桩',beginRace]);if(!s.offer&&!s.life.roadEvent&&raceEntry(s).available)actions.push(['双骑计时 · 头名 3 元',offerDuel]);
   }
  }else if(s.p.at===targetOf(o)&&onNode){actions.push([o.picked?'回到交接门口':'回到取餐窗口',()=>{s.holdAt=null;arrivals();},'primary']);}
  if(direct)actions.push(['沿导航骑一段',assist,o?'primary':'']);
  if(!direct&&dest!=null&&onNode&&s.p.at===dest&&s.waypoint!=null)actions.push(['结束这段导航',()=>{s.waypoint=null;planChanged();}]);
- const invite=onNode&&s.life.roadEvent?.at===s.p.at?s.life.roadEvent:null;
+ const savedInvite=onNode&&s.life.roadEvent?.at===s.p.at?s.life.roadEvent:null;
+ const invite=savedInvite?.type==='duel'&&!raceEntry(s).available?null:savedInvite;
  if(invite){const labels={duel:'隔壁场地约一圈',gate:'有人在问东门',shelter:'骑楼下有人招手'};actions.push([labels[invite.type],()=>roadside(invite)]);}
  else if(sideOffer&&here?.kind!=='course'){const id=sideOffer;actions.push([events[id].title,()=>enterEvent(id)]);}
  if(sideOffer!=='D25'&&(here?.kind==='shop'||here?.kind==='station'))actions.push(['歇脚和吃饭',breakMenu]);
@@ -181,6 +182,7 @@ function citySheet(){
  if(s.waypoint!=null)text='导航到'+byNode.get(s.waypoint).name+'。';
  if(autoKey&&nav()?.path.length>1)text='正沿'+roadName(nav().path[0],nav().path[1])+'骑行。';
  if(slot==='career'&&!o&&!dest)text='职业目标　余额 '+money(cash(s))+' / 60 元。';
+ if(here?.kind==='course'&&slot==='career'&&!o&&!dest)text=raceSchedule(s);
  sheet(title,text,actions);
 }
 function help(){paper('在街上怎样骑',ptext('键位顺着街道的四个方向：W ↗、D ↘、S ↙、A ↖。方向键或画面上的箭头也能用。松开就停。'),ptext('手机地图会标出下一条街和方向。点「沿导航骑一段」会骑到下个路口，耗时与手动相同。'),ptext('停车读消息时，订单计时暂停。街上的车照常行驶，路口照常换灯。骑行、等红灯和等餐都会用掉配送时间。'));}
@@ -189,7 +191,7 @@ function roadside(invite){
  const {type}=invite;
  const leave=()=>{s.life.roadEvent=null;modal.close();citySheet();persist();};
  const finish=(minutes,note)=>{spend(s,minutes);log(note);leave();hud();notify(note);};
- if(type==='duel')paper('隔壁场地约一圈',ptext('院门开着，两条车道各停了一辆电动车。同行拍了拍车座：“来一圈？过白线算到。”'),ptext('全程 176 米，头名奖金 '+duelPrize+' 元。若有在途订单，场内时间照算。'),
+ if(type==='duel')paper('隔壁场地约一圈',ptext('院门开着，两条车道各停了一辆电动车。同行拍了拍车座：“来一圈？过白线算到。”'),ptext('全程 176 米，头名奖金 '+duelPrize+' 元。若有在途订单，场内时间照算。'),...(s.playMode==='career'?[ptext(raceSchedule(s))]:[]),
   button('进场，和同行跑一圈',()=>{leave();beginDuel();},'action primary'),button('摆摆手，继续骑',leave));
  else if(type==='gate')paper('有人在问东门',ptext('刚入行的小伙举起手机：“这张图把我带到后墙了。东门从哪里进去？”'),button('画个路口给他 · 2 分钟',()=>finish(2,'停车给同行画了东门，手机上的订单也走了两分钟。')),button('指指门岗，接着赶路',()=>finish(0,'指了指前面问路的门岗，继续赶路。')));
  else paper('骑楼下有人招手',ptext('雨点突然密了。修车师傅腾开门边的凳子：“进来把手套拧一拧。”'),button('停三分钟再走',()=>finish(3,'在檐下拧干手套，听雨落了三分钟。')),button('谢一声，继续走',leave));
@@ -289,9 +291,13 @@ function beginRace(){
  race=createRide({race:true,view:'first',onArrive:r=>{s.best=Math.max(s.best||0,r.score);log('场内绕桩练习 '+r.score+' 分。');race=null;city();notify('练习结束 · '+r.score+' 分');}});raceState=race.getState();
  sheet('场内绕桩','W 加速，A / D 转向，S 减速。到停车线停稳。',[['向前',()=>race?.step('forward')],['向左',()=>race?.step('left')],['向右',()=>race?.step('right')],['减速',()=>race?.step('slow')],['离开练习',()=>{race?.cancel();race=null;city();}] ]);persist();
 }
+function offerDuel(){
+ if(screen!=='city'||s.p.to!==null||!raceEntry(s).available)return;
+ paper('双骑报名',ptext(s.playMode==='career'?raceSchedule(s):'今天可进场一次。'),ptext('两辆电动车分道跑 176 米。先过线奖 3 元，随时可以退出。'),
+  button('确认进场',()=>{modal.close();beginDuel();},'action primary'),button('这次先不跑',()=>modal.close()));
+}
 function beginDuel(){
- if(screen!=='city'||s.p.to!==null||s.crossing||s.life.lastDuelDay===s.day)return;
- s.life.lastDuelDay=s.day;
+ if(screen!=='city'||!enterDuel(s))return;
  const rainy=weatherAt(s)==='rain';
  setScreen('race');s.mode='race';raceStart={rainy,minute:s.minute};hud('封闭场地 · 双骑计时');
  race=createDuel({rain:rainy,onArrive:r=>{

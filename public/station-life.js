@@ -1,5 +1,6 @@
 import {stationId,byNode} from './city.js';
 import {spend} from './conditions.js';
+import {raceEntry} from './duel.js';
 
 export const grades=['骑手','组长','副站长','站长'];
 const thresholds=[{orders:3,shifts:1,duties:0},{orders:7,shifts:2,duties:1},{orders:12,shifts:3,duties:2}];
@@ -55,7 +56,7 @@ export function roadInvitation(s,weather,random=Math.random){
  if(s.orders.some(o=>o.due-s.minute<10)||random()>=.18)return null;
  const nearbyCourt=place&&['garage','course','street','station'].includes(place.kind);
  const pool=['gate'];if(weather==='rain'&&place&&['garage','shop','station','office'].includes(place.kind))pool.push('shelter');
- if(nearbyCourt&&life.lastDuelDay!==s.day&&hour>=390&&hour<1170)pool.push('duel','duel');
+ if(nearbyCourt&&raceEntry(s).available&&hour>=390&&hour<1170)pool.push('duel','duel');
  const type=pool[Math.min(pool.length-1,Math.floor(random()*pool.length))];
  life.lastInviteDay=s.day;life.lastInviteStep=s.step;
  return life.roadEvent={type,at:s.p.at};
