@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { handleRequest, SceneQuota } from "../worker.mjs";
+import { handleRequest, SceneQuota, LIMITS } from "../worker.mjs";
 
 const host = "https://classroom.example";
-const sample = { scene: "D09", theme: "orange", text: "餐洒了，我先问店里。" };
+const sample = { scene: "D09", phase:"route", theme: "orange", text: "餐洒了，我先问店里。" };
 const post = (body, opts = {}) => new Request(host + "/api/scene", {
   method: "POST", headers: { "Content-Type": "application/json", ...opts }, body: JSON.stringify(body),
 });
@@ -21,7 +21,7 @@ const never = () => assert.fail("不应调用外部模型");
 test("status only exposes the three public fields and reflects valid configuration", async () => {
   for (const [env, configured] of [[{}, false], [online(), true], [online({ OPENAI_MODEL: "other" }), false]]) {
     const r = await handleRequest(new Request(host + "/api/status"), env, never);
-    assert.deepEqual(await r.json(), { provider: "openai", configured, version: "1.0.0-beta.1" });
+    assert.deepEqual(await r.json(), { provider: "openai", configured, version: "2.0.0-beta.1" });
     assert.equal(r.headers.get("Cache-Control"), "no-store");
   }
 });
@@ -32,28 +32,29 @@ test("local branch gives a reply that acknowledges the delivery issue", async ()
   assert.equal(r.status, 200); assert.equal(body.mode, "local"); assert.match(body.reply, /袋外/);
 });
 
-test("only fixed classroom cues reach the selected Terra model, with hard token/time limits", async () => {
+test("valid fictional messages and bounded history reach Terra Flex with bounded output", async () => {
   let calls = 0;
-  const text = "你好我是小明，餐洒了，我先问店里。";
-  const r = await handleRequest(post({ ...sample, text }), online(), async (url, init) => {
+  const text = "刚才风大，餐洒了，我先问店里。";
+  const r = await handleRequest(post({ ...sample, text,history:[{role:"assistant",text:"你到哪了？"}] }), online(), async (url, init) => {
     calls++;
     assert.equal(url, "https://api.openai.com/v1/responses");
     const body = JSON.parse(init.body);
     assert.equal(body.model, "gpt-6.1-terra"); assert.equal(body.service_tier, "flex");
     assert.equal(body.store, false); assert.equal(body.max_output_tokens, 96);
     assert.equal(body.reasoning.effort, "none"); assert.ok(init.signal instanceof AbortSignal);
-    assert.match(body.input, /餐品有渗漏/); assert.ok(!JSON.stringify(body).includes("小明"));
+    assert.equal(body.input.at(-1).content,text); assert.equal(body.input[0].content,"你到哪了？");
     return modelResponse();
   });
   assert.equal(calls, 1); assert.deepEqual(await r.json(), { reply: MODEL_TEXT, mode: "online" });
 });
 
-test("invalid configuration, private details and unknown intent stay local", async () => {
-  for (const [input, env] of [
-    [sample, online({ OPENAI_MODEL: "another-model" })], [sample, online({ SCENE_QUOTA: undefined })],
-    [{ ...sample, text: "手机号是 13912345678，餐洒了" }, online()],
-    [{ ...sample, text: "蓝蜻蜓和风筝" }, online()],
-  ]) assert.equal((await (await handleRequest(post(input), env, never)).json()).mode, "local");
+test("platform facts and order notes use no model calls; private details are rejected; other valid dialogue reaches GPT",async()=>{
+ for(const text of ['怎么交接？','平台的奖惩是什么？','出处在哪里？']){
+  const r=await handleRequest(post({...sample,text,handoff:'quiet'}),online(),never);assert.equal((await r.json()).mode,'fact');
+ }
+ assert.equal((await handleRequest(post({...sample,text:'手机号是 13912345678'}),online(),never)).status,422);
+ assert.equal((await (await handleRequest(post({...sample,text:'楼下风大吗？'}),online(),()=>modelResponse())).json()).mode,'online');
+ assert.equal((await (await handleRequest(post(sample),online({SCENE_QUOTA:undefined}),never)).json()).mode,'local');
 });
 
 test("model errors, refusals, cutoff and unsafe replies return the local scene exactly once", async () => {
@@ -74,8 +75,9 @@ test("handles method, size, formats and site boundaries before reserving quota",
     [new Request(host + "/api/scene"), 405], [new Request(host + "/api/absent"), 404],
     [post(sample, { Origin: "https://another.example" }), 403], [post(sample, { "Content-Type": "text/plain" }), 415],
     [post({ ...sample, scene: "home" }), 400], [post({ ...sample, theme: "green" }), 400],
+    [post({ ...sample, phase:'face' }),409], [post({ ...sample, phase:'remote',handoff:'door' }),409], [post({ ...sample, phase:'shop' }),409],
     [post({ ...sample, text: "餐".repeat(161) }), 400],
-    [post({ ...sample, text: "餐".repeat(800) }), 413], [post(null), 400],
+    [post({ ...sample, text: "餐".repeat(1800) }), 413], [post(null), 400],
     [new Request(host + "/api/scene", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{" }), 400],
   ];
   for (const [req, code] of cases) assert.equal((await handleRequest(req, {}, never)).status, code);
@@ -88,26 +90,31 @@ test("quota denial and storage outage never start a paid request", async () => {
   }
 });
 
-test("global quota enforces a minute and UTC day cap; rolls over without individual data", async () => {
-  const stored = new Map();
-  const txn = { get: async keys => new Map(keys.map(k => [k, stored.get(k)])), put: async vals => Object.entries(vals).forEach(([k,v]) => stored.set(k,v)) };
-  const quota = new SceneQuota({ storage: { transaction: fn => fn(txn) } });
-  const start = Date.UTC(2026, 11, 9);
-  const now = Date.now;
-  try {
-    for (let minutes = 0; minutes < 5; minutes++) {
-      Date.now = () => start + minutes * 60_000;
-      for (let i = 0; i < 40; i++) assert.equal((await quota.fetch()).status, 204);
-      assert.equal((await quota.fetch()).status, 429);
-    }
-    Date.now = () => start + 5 * 60_000;
-    assert.equal((await quota.fetch()).status, 429);
-    Date.now = () => start + 86_400_000;
-    assert.equal((await quota.fetch()).status, 204);
-    assert.deepEqual([...stored.keys()].sort(), ["day", "minute"]);
-  } finally { Date.now = now; }
+test("reservation deduplicates, enforces ten per browser and bounded site spend, then rolls over",async()=>{
+ const store=new Map(),txn={get:async k=>structuredClone(store.get(k)),put:async(k,v)=>store.set(k,structuredClone(v))};
+ const quota=new SceneQuota({storage:{transaction:fn=>fn(txn)}});
+ let n=0;const check=(client='A',network='net',mark='msg'+(++n))=>quota.fetch(new Request('https://internal/reserve',{method:'POST',body:JSON.stringify({client,network,mark})}));
+ const original=Date.now;let t=Date.UTC(2026,11,9,8);Date.now=()=>t;
+ try{
+  assert.equal((await check('A','net','same')).status,204);assert.equal((await (await check('A','net','same')).json()).reason,'repeat');
+  for(let j=1;j<10;j++)assert.equal((await check()).status,204);
+  assert.equal((await (await check()).json()).reason,'visitor');
+  for(let j=0;j<2;j++)assert.equal((await check('B')).status,204);
+  assert.equal((await (await check('B')).json()).reason,'quota');
+  t+=60000;for(let j=0;j<10;j++)assert.equal((await check('C')).status,204);
+  for(let j=0;j<2;j++)assert.equal((await check('D')).status,204);
+  assert.equal((await (await check('E')).json()).reason,'network');
+  t+=86400000;assert.equal((await check()).status,204);
+  const row=store.get('beta2');row.monthCount=LIMITS.month-1;assert.equal((await check()).status,204);assert.equal((await (await check()).json()).reason,'quota');
+  t=Date.UTC(2027,0,1,12);assert.equal((await check()).status,204);assert.equal(store.get('beta2').monthCount,1);
+ }finally{Date.now=original;}
 });
-
+test("cookie is signed and reused, identifiers and request text stay outside quota storage",async()=>{
+ const visit=await handleRequest(new Request(host+'/api/visit'),online(),never);const cookie=visit.headers.get('Set-Cookie').split(';')[0];
+ const seen=[];const env=online({SCENE_QUOTA:{idFromName:()=>1,get:()=>({fetch:async(url,opts)=>{seen.push(JSON.parse(opts.body));return new Response(null,{status:204});}})}});
+ for(let i=0;i<2;i++)await handleRequest(post(sample,{Cookie:cookie}),env,()=>modelResponse());
+ assert.deepEqual(seen[0],seen[1]);assert.ok(Object.values(seen[0]).every(v=>/^[a-f0-9]{32}$/.test(v)));
+});
 test("static assets pass straight to the binding", async () => {
   const r = await handleRequest(new Request(host + "/"), { ASSETS: { fetch: () => new Response("classroom") } }, never);
   assert.equal(await r.text(), "classroom");

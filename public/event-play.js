@@ -18,13 +18,6 @@ function reordered(items,from,to){
   if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||to<0||from>=items.length||to>=items.length)return items;
   const next=items.slice();next.splice(to,0,next.splice(from,1)[0]);return next;
 }
-function localCustomerReply(text,turns) {
-  if(/漏|洒|破|湿/.test(text))return '谢谢你先告诉我。我想看看袋底，再决定要不要等一份新的。';
-  if(/好评|评价|星/.test(text))return turns?'我听明白了，等看过这份餐，我会按这次收餐的感受评价。':'我先看看餐，等手上忙完再评价，好吗？';
-  if(/热|凉|汤/.test(text))return '刚接到，盒子还是温的。你先忙下一单吧。';
-  if(/等|慢|迟|电梯|抱歉/.test(text))return '知道了，原来你在等电梯。下次提前说一声，我也好安排。';
-  return turns?'听到了，谢谢你回来解释。':'收到了，谢谢你告诉我。';
-}
 function kitchen(api,noodles) {
   const {local:l,scene,action,set,done,update,orange}=api;
   const heat=l.heat||0, filed=l.report||'', waited=l.waited||0;
@@ -44,7 +37,7 @@ function kitchen(api,noodles) {
       '又过了 3 个游戏分钟。'+(report==='通过'&&filed!=='通过'?'核实通过，本单增加 3 分钟（游戏示例）。':levels[next]+'。'));
   }
   const actions=[action('wait',heat?'再等一会儿':'在店里等',wait),
-    done('other','先取隔壁那单','先去取隔壁的餐，给这家店留了回来的时间。',waited+3,{flags:{kitchenReturn:true}})];
+    done('other',api.context.state.orders?.length>1?'先去另一单':'先到窗口等候','回到窗口，记下已经在店里等过的时间。',waited,{flags:{kitchenReturn:true}})];
   if(orange && !filed) actions.push(set('report','报备出餐慢',{report:'待核'},'已提交到店记录，等待核实；时限暂未改变。'));
   const shelf=noodles?selectable(['堂食先下锅','外卖先下锅'],l.first==='外卖'?1:l.first==='堂食'?0:-1,
     i=>update({first:i?'外卖':'堂食'},i?'店员看了两张餐签，答应下一锅做外卖。':'店员先照顾已经坐下的客人。')):null;
@@ -73,7 +66,7 @@ function pack(api){
     set('next','改拿'+next,{parcel:next},'点一个空格放置。'),
     action('rotate',sel==='汤杯'?'检查汤杯':'转动餐盒',()=>update(sel==='汤杯'?{}:{rotated:!vertical},sel==='汤杯'?'汤杯保持直立，占一格。':'餐盒已转向。')),
     valid?done('seal','合箱出发','把两盒饭错开放稳，汤杯也留出了直立的位置。',4,{flags:{boxSteady:true}}):
-      done('split','分批送','把挤不下的一份留待交接，先稳稳送走能装下的餐。',5,{flags:{splitLoad:true}})
+      done('split','请店员换袋，固定汤杯','店员换了个合适的袋子，你把汤杯竖直固定好才出发。',5,{flags:{boxSteady:true}})
   ],tools,'餐盒占两格，汤杯占一格；点格子移动，同一格只能装一种餐。');
 }
 
@@ -86,7 +79,7 @@ export function playScene(api){
       const inspect=i=>update({checks:[...new Set([...checks,i])],choice:objects[i]},result[i]);
       return scene('修车师傅把车架好，你想先试哪一处？',[
         action('repair','请师傅修刹车',()=>finish('在站边修好刹车才出发，花了 6 元。',8,{income:-6,flags:{brakeRepaired:true}}),!checks.includes(0)),
-        done('leavebike','先把车留在棚里','留下车步行去办事，师傅记住了待修的刹车。',2,{flags:{bikeInShop:true}})
+        done('leavebike','把车送修，借备用车','把车留在棚里，试好站里的备用电动车才上路。',2,{flags:{bikeInShop:true}})
       ],selectable(objects.map((s,i)=>s+(checks.includes(i)?' ✓':'')),checks,inspect),'按部件做一次检查。钱和等候时间在提交修单后结算。');
     }
     case 'D02':{
@@ -150,32 +143,13 @@ export function playScene(api){
         action('check','确认核验',()=>l.angle===0?finish('在雨棚里整理虚拟工牌，通过了这次历史场景的核验。',3):update({},'工牌字还侧着，调正后再确认。'))
       ],null,'方向：'+(l.angle??270)+'°。2020 报道回看，全部操作只发生在虚拟人物上。');
     }
-    case 'D09':{
-      async function send(){
-        const text=live.draft.trim();
-        if(live.busy)return;
-        if(!text){context.notify?.('先写一句想说的话，或选一条短句。');return;}
-        live.draft='';live.busy=true;live.controller=new AbortController();api.redraw();
-        let response, timeout;
-        const fallback=localCustomerReply(text,l.turns||0);
-        try{
-          response=await Promise.race([
-            context.askCustomer?.(text,live.controller.signal),
-            new Promise(resolve=>{timeout=setTimeout(()=>{live.controller.abort();resolve(fallback);},14000);})
-          ]);
-        } catch{response=fallback;}
-        finally{clearTimeout(timeout);}
-        if(api.isClosed())return;
-        if(typeof response!=='string')response=response?.reply;
-        live.conversation=[typeof response==='string'&&response.trim()?response.slice(0,180):fallback];
-        live.busy=false;update({turns:(l.turns||0)+1,stage:1,choice:'交谈'},'');
-      }
-      return scene(live.busy?'顾客正在看消息。你仍可结束对话。':'门口的顾客接过了外卖。',[
-        action('preset','选一句短句',()=>{live.draft='汤还热吗？如果方便，能给个评价吗？';api.redraw();},live.busy),
-        action('send','发送',send,live.busy),
-        done('end','结束对话',(l.turns||0)?'交餐后和顾客说了几句话，把决定是否评价留给对方。':'交餐后收起手机，留给顾客自己的时间。',1,{relationship:l.turns?1:0,flags:{spokeToCustomer:!!l.turns}})
-      ],{type:'input',label:'想对虚构顾客说的话',placeholder:'只写角色的话，不填真实姓名、地址或电话。',message:live.conversation.at(-1)});
-    }
+    case 'D09':
+      if(l.choice)return scene(l.choice,[done('end','告别','和顾客当面说了几句话，随后道别。',0)]);
+      return scene('顾客把餐袋接到手里，还站在门边。',[
+        set('thank','当面说声谢谢',{choice:'顾客说：“辛苦了，路上慢点。”'},''),
+        set('review','问顾客愿不愿写评价',{choice:'顾客说：“好，我吃过再说。”'},''),
+        done('end','和顾客道别','收好餐箱，和顾客道别。',0)
+      ]);
     case 'D10':{
       const side=l.side||'骑手';
       return scene(side+'手机显示 '+(side==='骑手'?'12:30 要求送达':'12:20 期望送达')+'。',[
@@ -205,7 +179,7 @@ export function playScene(api){
     case 'D14':{
       const index=l.minute??0;
       return scene('相同两公里，旧单限 32 分钟，新单限 30 分钟。',[
-        action('mark','记下少掉的时间',()=>index>=30?finish('两张餐签对到同一起点，新时限比旧时限少了 2 分钟。',1,{flags:{comparedLimits:true}}):update({},'把指针移到新餐签的终点（30 分）再对一下。')),
+        action('mark','记下少掉的时间',()=>index===30?finish('两张餐签对到同一起点，新时限比旧时限少了 2 分钟。',1,{flags:{comparedLimits:true}}):update({},'把指针移到新餐签的终点（30 分）再对一下。')),
         done('rest','下班再看','收好两张时间不同的餐签，打算下班再好好看看。',0)
       ],slider('对照时限',index,0,32,v=>v+' 分',v=>update({minute:v},v===30?'新餐签到终点了，旧单还剩两分钟。':'')));
     }

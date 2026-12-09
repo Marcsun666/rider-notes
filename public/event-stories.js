@@ -1,3 +1,4 @@
+import {mealOptions,mealLabel} from './meals.js';
 export function storyScene(api){
   const {id,context,local:l,live,scene,action,set,done,update,finish,red}=api;
   switch(id){
@@ -55,11 +56,8 @@ export function storyScene(api){
         done('send','把地标指给他','把西门两棵树的地标指给新人，再分开忙。',2,{relationship:1,flags:{guidedNewRider:true}})
       ]);
     case 'D25':
-      return scene('午峰过去了，店员让出一张刚擦好的桌子。',[
-        done('eat','在店里慢慢吃','下线吃完自己的那碗面，终于听到了小店安静下来的声音。',12,{flags:{hadLunch:true}}),
-        done('pack','打包带走','把自己的面打包，留一点时间给下一份安排。',3,{flags:{packedLunch:true}}),
-        done('chat','问店员忙不忙','坐下听店员说起刚才那锅面，两个人下次见面更熟了。',8,{relationship:1,flags:{knowsCook:true}})
-      ]);
+      return scene('手里的单都送完了。店员抹了把桌子：“坐吧。阳春面八块，自带饭也能在这儿吃。”',
+        mealOptions(context.state,true).map(choice=>done(choice.id,mealLabel(choice),'',0,{meal:choice.id})));
     case 'D26':
       return scene('家里留过的话又亮起来：“晚上一起吃饭，记得呀。”',[
         done('home','现在赴约','按原来的约定回家吃饭，暂时停下手里的新单。',10,{relationship:1,flags:{keptDinner:true}}),
@@ -67,10 +65,10 @@ export function storyScene(api){
         done('meet','商量碰面地点','把碰面地点换在回站的路上，给这顿饭留了位置。',4,{flags:{dinnerRescheduled:true}})
       ]);
     case 'D27':
-      if(!l.stage)return scene('另一家站点的岗位说明摊在桌上。先看哪一种？',[
+      if(!l.stage)return scene('东闸站贴了下班次的招人启事。先看哪一种？',[
         set('full','看看全职岗位',{stage:1,choice:'全职'},red?'红站资料：全职签约岗位可核对劳动合同和五险一金。':'这一班按站点安排出勤，先看排班。'),
-        set('flex','看看灵活岗位',{stage:1,choice:'灵活'},red?'红站资料：兼职保障另列意外险和健康医疗险，须看自身条款。':'可以灵活安排上线时间，先看本班说明。')]);
-      return scene('这次读的是'+l.choice+'岗位的资料。',[
+        set('flex','看看兼职岗位',{stage:1,choice:'兼职'},red?'红站资料：兼职保障另列意外险和健康医疗险，须看自身条款。':'可以灵活安排上线时间，先看本班说明。')]);
+      return scene('这次读的是东闸站'+l.choice+'岗位的资料。',[
         done('trial','下班来试一班','把下一班留给'+l.choice+'岗位；街区的熟人和以前的经历仍然保留。',4,{flags:{trialRole:l.choice}}),
         done('remain','继续原来的安排','看过另一种岗位资料后，决定先留在熟悉的班次。',2)
       ],null,'岗位资料帮助选择工作，不直接裁定任何一笔保险赔付。');

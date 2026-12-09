@@ -1,43 +1,44 @@
-# 骑手手记 Beta 1.0 部署说明
+# 骑手手记 Beta 2.0 部署
 
-Worker 名为 `rider-notes-beta`，工程版本为 `1.0.0-beta.1`。公开地址与发布状态以 [项目首页](README.md) 为准。前端入口和资源放在 `public/`；研究材料无需上传到静态站。
+版本为 `2.0.0-beta.1`，Cloudflare Worker 名为 `rider-notes-beta`。[游戏](https://rider-notes-beta.rider-notes-beta.workers.dev/) · [线上版本状态](https://rider-notes-beta.rider-notes-beta.workers.dev/api/status)
 
-## 在本机运行
+## 运行和发布
 
-使用 Node.js 22.12 或更高版本，按锁定依赖安装并启动本地 Worker。
+本地需要 Node.js 22.12 或更高版本，Wrangler 的锁定版本见 package-lock。运行下列命令。测试使用模拟上游。离线开发命令也能试玩所有订单与支线。
 
 ```sh
 npm ci
 npm test
-npm run dev
+npm run dev -- --var OPENAI_MODEL:local
 ```
 
-打开 Wrangler 显示的本地地址。一般情况下可直接在无凭据模式体验顾客台词。如需**强制本地对白**，可运行 `npm run dev -- --var OPENAI_MODEL:local`。用 `GET /api/status` 查看本次配置；`configured` 表示后端所需绑定已经就位，真实服务可用性还取决于账号权限和网络。
-
-## 线上配置
-
-Cloudflare Workers 的静态绑定指向 `./public`。API 请求经 Worker 处理，课堂总额度使用同一份 SQLite 存储的 Durable Object。首个部署包含对应迁移。`compatibility_date` 是 2026-12-01，当前锁定的 Wrangler 4.172.1 配套 workerd 1.20261207.1 已通过本地启动与打包核验。线上验收应再访问正式地址。[兼容日期规则](https://developers.cloudflare.com/workers/configuration/compatibility-dates/) · [静态资源路由](https://developers.cloudflare.com/workers/static-assets/routing/worker-script/)
-
-完成 Cloudflare 账号授权后，可按以下命令发布并通过终端的隐藏输入写入模型密钥。只需要离线对白的公开演示可以省略最后一步。若项目已经有同名 Worker，部署应针对预定的账号与项目。凭据不进 `public/`、Git、响应或日志；本地专用文件 `.dev.vars` 和 `.env` 已被忽略。[Workers Secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
+发布顺序为先把通过检查的代码和交接材料送到 GitHub，再从同一份工作树上传 Worker 及 public 资源。研究数据库、分镜、大图预览和本地密钥均留在网站资源目录外。
 
 ```sh
-npx wrangler whoami
 npx wrangler deploy --dry-run
-npm run deploy
-npx wrangler secret put OPENAI_API_KEY
+npx wrangler deploy --keep-vars --message "骑手手记 Beta 2.0"
 ```
 
-## 接口和成本
+线上使用已有的 `OPENAI_API_KEY` 加密 Secret、型号变量 `OPENAI_MODEL=gpt-6.1-terra` 和 `SCENE_QUOTA` Durable Object。如需轮换密钥，用 Wrangler 的隐藏输入。开发用的 .dev.vars 已被 Git 忽略。[Workers Secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
 
-| 请求 | 返回 |
+## 顾客消息与用量
+
+| 请求 | 实际行为 |
 | --- | --- |
-| `GET /api/status` | `{"provider":"openai","configured":false,"version":"1.0.0-beta.1"}`；根据实际配置返回布尔值。 |
-| `POST /api/scene` | 发送 `{"text":"电梯等了好一会儿","scene":"D09","theme":"yellow"}`，返回 `{"reply":"…","mode":"online"}` 或 `{"reply":"…","mode":"local"}`。 |
+| GET /api/status | 返回 provider、configured、version。configured 表示型号、密钥和限额绑定均已配置。 |
+| GET /api/visit | 发送第一条开放消息前建立同源签名访客凭据。 |
+| POST /api/scene | 发出 text、scene、theme、order、handoff、phase 和少量历史。phase 为 route 或 remote。顾客已在场的交接由前端直接完成。 |
 
-场景编号支持 D01–D28、B02/B03、E01/E02；主题为 yellow/orange/red，另接受 meituan/taobao/jd。最多 160 个字符、2 KiB JSON。写作输入到达本站 Worker 后，仅最多四个从预设词表选出的虚构意图和场次号交给模型。原话不写入日志、存档或模型请求。顾客各轮分别回应。游戏结果留在浏览器的规则系统里。遇到难以辨认的话，顾客会先请玩家说清楚。
+玩家发出的气泡即时显示。站规、已有订单备注和出处用固定事实回复。其他合适的内容向 OpenAI Responses API 发起一次 Terra Flex 请求，最多 96 个输出 token，服务端超时 27 秒。输入最多 160 字，加至多四条、每条 100 字的历史，请求体上限 4 KiB。服务端检查私人信息、订单约定及返回文本。断网、限额、模型超时、服务异常或输出不合适时接用本地对白。平台不会替玩家购买评分或承诺退款。聊天原文保存在本次打开的页面内存，发给模型的请求带 store:false。额度存储仅保留轮换标识、去重摘要与计数。[Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create) · [数据处理](https://developers.openai.com/api/docs/guides/your-data)
 
-2026 年 12 月 9 日核对的公开 Terra 型号中，`gpt-6.1-terra` 标准短上下文输入每百万 token 1 美元，输出 5 美元；旧款 GPT-5.6 Terra 为 2 美元和 12 美元。这里用较便宜的 6.1 **Flex** 同步请求，输入 0.50 美元、输出 2.50 美元。Batch 同为半价，适合异步任务。Flex 资源或模型权限不可用时，游戏采用本地台词。其他付费模型和标准价档不参与自动重试。[模型页](https://developers.openai.com/api/docs/models/gpt-6.1-terra) · [短上下文价格](https://developers.openai.com/api/docs/pricing?context-length=short) · [Flex 处理](https://developers.openai.com/api/docs/guides/flex-processing)
+| 计数口径 | 最高模型尝试 |
+| --- | --- |
+| 一个浏览器 / 上海自然日 | 10 次 |
+| 同一网络 / 上海自然日 | 24 次 |
+| 整个站点 | 每分钟 12 次，每日 60 次，每月 500 次 |
 
-在线尝试在共享计数器中预占，每分钟至多 40 次、每 UTC 日至多 200 次。超时设为 11 秒，每次至多 96 个输出 token。多个请求或重复提交会分别消耗额度；限额适用于整个公开站，无法保证每位参与者都分到一次调用。实际账单以 OpenAI 项目用量为准，已发出的超时请求可能产生费用。本地规则不消耗 OpenAI 额度。服务端 `OPENAI_MODEL` 必须与已核价格的 `gpt-6.1-terra` 一致。
+每次调用前原子预占额度。超时也算一次，不自动重试。同一访客同一天针对同一订单重复发送相同文字不会再次计费。学校共用网络会共享 24 次额度，学生仍可继续玩。访客标识对应浏览器，换设备会产生另一标识。预算估算按每次 0.02 美元预留，500 次合计 10 美元，为用户每月 20 美元的项目预算留下余量。运行时约束是调用次数、固定模型与输入输出上限；其他程序的调用由 OpenAI 项目账单统计。[Terra 型号](https://developers.openai.com/api/docs/models/gpt-6.1-terra) · [价格](https://developers.openai.com/api/docs/pricing) · [Flex 处理](https://developers.openai.com/api/docs/guides/flex-processing)
 
-课堂演示可用同一条消息分别检查配置正确、无密钥、额度用尽和断网时的体验。模型输出经服务端完成状态、文本类型、字数和内容检查，再作为纯文本显示。`store: false` 与发送固定意图有助于减少数据处理，供应商的留存安排仍以官方说明及账号设置为准。[Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create) · [数据处理](https://developers.openai.com/api/docs/guides/your-data) · [未满十八岁产品指引](https://developers.openai.com/api/docs/guides/safety-checks/under-18-api-guidance)
+## 验收
+
+公开域名的首页应显示「骑手手记」，状态接口应显示 2.0.0-beta.1。桌面键盘和手机触屏各做一次从派单、取餐到交付、钱包、收工的流程。用「怎么交接？」验证无模型收费的备注核对。检查当面交付时手机只读、门外放餐能发消息、订单结束后只能查看。课堂演示入口为 /?demo=two-orders，取材页为 /sources.html。

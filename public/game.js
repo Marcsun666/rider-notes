@@ -1,176 +1,350 @@
-import {drawScene} from './art.js';
-import {events,openEvent} from './events.js';
+import {spend,needs,weatherAt,ridePace,intersection,signal,crossingIncident} from './conditions.js';
+import {themes,sites,byNode,stationId,parked,navigation,move,neighbor,RIVER,DIR,ARROW,direction,roadName,horizontal,node,clock,PACE,SEC_PER_MIN,targetOf,distanceLabel} from './city.js';
+import {fresh,times,STORE,readSave,offerAt,accept,receipt,cash,shiftCash,ratings,completed} from './session.js';
+import {appeal,verifyDelay,sourceLinks} from './rules.js';
+import {pickups,handoffs,drawHandoff,counterWait} from './handoffs.js';
+import {contactPhase,customerPresent,arrivalText} from './contact.js';
+import {mealOptions,mealLabel,takeBreak} from './meals.js';
+import {el,button,link,code,money} from './ui.js';
+import {createPhone,stationTable} from './phone.js';
+import {createStreet} from './streets.js';
+import {frontage} from './frontage.js';
+import {openEvent,events} from './events.js';
 import {createRide} from './ride.js';
+import {drawScene} from './art.js';
 
-const $=id=>document.getElementById(id);
-const canvas=$('scene'), dock=$('dock'), dialog=$('modal'), world=$('world');
-const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
-function btn(label,fn,cls='action'){const b=el('button',cls,label);b.type='button';b.onclick=fn;return b;}
-const themes={
- yellow:['美困','这一单晚了，去看结算。','超时单可查看配送收入和服务记录。不同岗位的考核有差别。'],
- orange:['逃宝闪购','汤还没好，记下到店时间。','商家出餐慢可以报备。核实后，这一单才补时。'],
- red:['东京外卖','你准备跑哪一种班？','全职和兼职分别查看岗位和保障说明。实际能否理赔要看具体情况。']
-};
-const places={station:'沿河配送站',shop:'桥头面馆',hospital:'医院外科楼',estate:'春和里',crossing:'柳桥路口',garage:'老周修车铺',street:'河边老街',home:'家里'};
-const links={station:['shop','garage','street'],shop:['hospital','crossing','estate'],hospital:['estate','street','shop'],estate:['shop','home','crossing'],crossing:['estate','shop','station'],garage:['station','street','shop'],street:['home','station','crossing'],home:['station','shop','street']};
-const classroom=new URLSearchParams(location.search).get('demo')==='two-orders';
-const STORE=classroom?'rider-notes.demo':'rider-notes.beta1',article='https://www.peopleapp.com/rmharticle/30019329152';
-function blank(){
- const rnd=crypto.getRandomValues(new Uint32Array(1))[0];
- return {version:1,theme:'yellow',job:'众包',day:1,minute:690,place:'station',income:0,shiftIncome:0,delivered:0,accepted:0,carrying:[],history:[],flags:{},visits:{},visited:[],log:[],view:'third',relationship:0,roll:rnd%2048,sequence:rnd%1237,mode:'hub',active:null,local:null,finalLine:'',online:false};
+const $=id=>document.getElementById(id),world=$('world'),dock=$('dock'),canvas=$('scene'),modal=$('modal');
+const demo=new URLSearchParams(location.search).get('demo')==='two-orders';
+let storage;try{storage=localStorage;}catch{}
+let slot='sandbox',saved=!demo&&storage?readSave(storage):null,s=saved||fresh(),screen='title',themeChoice=s.theme,shiftChoice='lunch',weatherChoice='clear',jobChoice='全职';
+let mealWarn=false,energyWarn=false,returningToWork=false;
+let event=null,race=null,raceState=null,autoKey=null,keys=[],lastStreet='',toastTimer=0,sideOffer=null,lastFrame=0,lastPaint=0,lastSave=0,animation=0,reading=false;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)'),street=createStreet($('street'));
+const active=()=>s.orders.find(o=>o.id===s.activeId)||s.orders[0]||null;
+const target=()=>s.waypoint??(active()?targetOf(active()):null);
+const nav=()=>target()==null?null:navigation(s.p,target());
+const phone=createPhone(()=>({s,target:target(),nav:nav()}),{
+ offer:offerOrder,accept:acceptOrder,skip:skipOrder,follow:id=>{s.activeId=id;s.waypoint=null;planChanged();},waypoint:id=>{s.waypoint=id;planChanged();},
+ appeal:id=>{const r=s.receipts.find(r=>r.id===id);if(!r||r.reviewed)return;const passed=appeal(r);log('#'+code(id)+(passed?' 等餐复核通过，撤销晚到责任。':' 等餐记录不足以解释全部晚到，原记录保留。'));persist();hud();phone.refresh();},endShift,stop
+});
+function persist(){if(demo||!storage||screen==='theme'||screen==='title')return;try{storage.setItem(slot==='career'?STORE+'.career':STORE,JSON.stringify(s));saved=s;}catch{notify('这台设备的存储空间不足，离开前请先记下本班收入。');}}
+function log(text){s.diary.push({at:clock(s.minute),text});if(s.diary.length>180)s.diary.shift();}
+function notify(text){$('toast').textContent=text;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3300);}
+function stop(){keys=[];autoKey=null;}
+function setScreen(next){
+ stop();screen=next;world.dataset.screen=next;
+ $('intro').hidden=next!=='title';$('street').hidden=next!=='city';canvas.hidden=next==='city';
+ $('station-zones').hidden=next!=='theme';$('station-pop').hidden=true;
+ $('heading').hidden=next==='title';$('instruments').hidden=['theme','end'].includes(next);
+ $('phone-toggle').hidden=!['city','meet'].includes(next);$('pad').hidden=next!=='city';
+ if($('phone-toggle').hidden)phone.toggle(false);
+ dock.hidden=next==='title';dock.className='glass';dock.replaceChildren();
+ if(next==='city')street.resize();
 }
-function load(){
- try{const d=JSON.parse(localStorage.getItem(STORE));if(!d||d.version!==1||!places[d.place]||!themes[d.theme]||!Array.isArray(d.log)||!Array.isArray(d.carrying))return null;
- const fresh=Object.assign(blank(),d);if(fresh.mode==='ride'||fresh.mode==='race')fresh.mode='hub';if(fresh.mode==='event'&&!events[fresh.active])fresh.mode='hub';return fresh;}catch{return null;}
+function hud(label){
+ const block=s.p.to!==null?roadName(s.p.at,s.p.to):(lastStreet||horizontal[node(s.p.at).y]);
+ $('location').textContent=label??(screen==='meet'?byNode.get(s.p.at)?.name:screen==='event'?events[s.side?.id]?.title:screen==='race'?'安全练车场':block);
+ $('amount').textContent='¥'+money(cash(s));$('clock').textContent=clock(s.minute);$('score').textContent=ratings(s).score.toFixed(2);
+ $('due').textContent=s.orders.length?clock(Math.min(...s.orders.map(o=>o.due))):'—';
 }
-let existing=load(),s=existing||blank(),screen='title',ev=null,ride=null,rideState=null,localArt={},toastTimer,pendingId=null,paused=false,clock=0,lastFrame=0,lastPaint=0,lastReadout='',controls={},recordEl=null,homeOffer='',storeWarn=false;
-const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-const clockTime=()=>String(Math.floor(s.minute/60)%24).padStart(2,'0')+':'+String(s.minute%60).padStart(2,'0');
-function persist(){if(classroom)return;try{localStorage.setItem(STORE,JSON.stringify(s));existing=s;}catch{if(!storeWarn){storeWarn=true;notify('这台设备暂时不能保存，仍可以玩完这一班。');}}}
-function notify(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3100);}
-function log(t){if(!t)return;s.log.push({day:s.day,at:clockTime(),text:t});if(s.log.length>160)s.log.shift();}
-function tickTime(n){s.minute+=Math.max(0,Math.round(n)||0);}
-function show(which){screen=which;world.dataset.screen=which;$('intro').hidden=which!=='title';$('scene-head').hidden=which==='title';dock.hidden=which==='title';dock.className='';dock.replaceChildren();lastReadout='';recordEl=null;}
-function heading(top,title,sub=''){ $('eyebrow').textContent=top;$('location').textContent=title;$('hud').textContent=sub;}
-function summary(){return '第 '+s.day+' 班　'+clockTime()+'　·　'+(s.carrying.length?s.carrying.length+' 份餐在手':'手上没单');}
-function foot(left='根据《人物》新闻特稿改编',right='约 15 分钟 · 可中途存档'){ $('foot-left').textContent=left;$('foot-right').textContent=right;}
-function row(){const r=el('div','actions');dock.append(r);return r;}
-function hint(t){const h=el('div','dock-sub',t);dock.append(h);return h;}
-function openPaper(title){const p=$('modal-content');p.replaceChildren();const h=el('h2',null,title);h.id='modal-title';p.append(h);if(!dialog.open)dialog.showModal();controls={};paused=true;return p;}
-function closePaper(){if(dialog.open)dialog.close();}
-dialog.addEventListener('close',()=>{paused=false;controls={};});$('close').onclick=closePaper;
-function para(p,t){p.append(el('p',null,t));}
-function link(p,label,href){const a=el('a',null,label);a.href=href;a.target='_blank';a.rel='noopener noreferrer';p.append(a);}
-function origin(){
- const p=openPaper('这条街从哪里来');para(p,'赖祐萱在《人物》2020 年的报道里写了骑手面对的等餐、等梯、时间和收入。游戏把几位骑手的经历放进同一片虚构街区。');link(p,'阅读《外卖骑手，困在系统里》',article);
- para(p,'带「2020 报道回看」的餐签保存当时的处境。开局三家站点用了虚构名称，当代规则另有出处。');link(p,'查看三家站点和练习场的资料','/sources.html');para(p,'课堂演示可以直接从两份餐签开始，独立于个人存档。');link(p,'进入 30 秒双单演示','/?demo=two-orders');}
+function sheet(title,copy,items=[]){
+ dock.replaceChildren();if(title)dock.append(el('h2','',title));if(copy)dock.append(el('p','copy',copy));
+ if(items.length){const bar=el('div','actions');for(const [name,fn,cls] of items)bar.append(button(name,fn,'action '+(cls||'')));dock.append(bar);}
+}
+function paper(title,...nodes){
+ stop();reading=true;const body=$('modal-content');const h=el('h2','',title);h.id='modal-title';body.replaceChildren(h,...nodes);if(!modal.open)modal.showModal();
+}
+$('close').onclick=()=>modal.close();modal.addEventListener('close',()=>{reading=false;lastFrame=0;});
+const ptext=t=>el('p','',t);
+function origin(){paper('这条街的来历',ptext('《人物》记者赖祐萱写下多位骑手在路口、餐馆和电梯前的经历。本作把这些等候留在同一只钟上。'),link(...sourceLinks.article),link('取材与制作 · 场景索引','/sources.html'),link('课堂演示 · 两单先送谁','/?demo=two-orders'));}
 $('origin').onclick=origin;
-function toolsBar({journal=true}={}){const r=el('div','dock-tools');const view=btn(s.view==='first'?'切到第三人称〔V〕':'切到第一人称〔V〕',()=>{changeView();view.textContent=s.view==='first'?'切到第三人称〔V〕':'切到第一人称〔V〕';},'tool');r.append(view);
- if(journal)r.append(btn('看手记',()=>journalPaper(false),'tool'));r.append(btn('操作说明',help,'tool'));dock.append(r);}
-function help(){const p=openPaper('怎样操作');para(p,'街上按 W 前进，S 减速，A / D 转向。方向键也能用；到停车区后按 S 停稳。V 切换第一、第三人称。');para(p,'手机按住底部方向键骑行。想慢慢来，可选「分步骑行」。事件里的选取、调整和确认都在屏幕底部。');para(p,'到地点才会遇到当地的人和事。按 Esc 打开或合起说明，切走窗口会暂停行车。');p.append(btn('回到街上',closePaper));}
-function changeView(){s.view=s.view==='first'?'third':'first';ride?.setView(s.view);persist();if(!ride&&screen==='event')notify(s.view==='first'?'第一人称':'第三人称');}
+function modes(){
+ const description=ptext('沙盒可以随时收工。职业从零开始，目标是扣除支出后攒到 60 元。课堂演示从两张餐签开始。');
+ function choose(id){
+  modal.close();slot=id;phone.clear();
+  saved=storage?readSave(storage,id):null;if(saved){s=saved;resume();}else startSelection();
+ }
+ paper('你想怎样出车？',description,button('沙盒模式',()=>choose('sandbox'),'action primary'),
+  button('职业模式 · 攒到 60 元',()=>choose('career')),button('演示模式 · 两单先送谁',()=>location.assign('/?demo=two-orders')));
+}
 function title(){
- show('title');foot();$('start').textContent=existing?'继续游戏 →':'开始游戏 →'; const extra=$('new-life');if(extra)extra.remove();
- if(existing){const b=btn('另开一局',()=>{const p=openPaper('另开一本手记？');para(p,'新生涯将替换这台设备上的原存档。');p.append(btn('留下原存档',closePaper),btn('另开一局',()=>{closePaper();startNew();}));},'text-link');b.id='new-life';$('origin').after(b);}
+ setScreen('title');$('start').textContent='开始游戏　→';$('new-life')?.remove();
+ if(saved){const b=button('继续'+(slot==='career'?'职业':'沙盒')+'进度',()=>{s=saved;resume();},'link-button');b.id='new-life';$('start-row').append(b);}
 }
-function startNew(){s=blank();s.mode='theme';themePage();}
-$('start').onclick=()=>{if(!existing)return startNew();s=existing;if(s.mode==='event'&&events[s.active])return enter(s.active,true);if(s.mode==='journal')return endPage();if(s.mode==='theme')return themePage();hub();};
+function startSelection(){returningToWork=false;themeChoice='yellow';shiftChoice='lunch';weatherChoice='clear';jobChoice='全职';phone.clear();themePage();}
+$('start').onclick=modes;
 function themePage(){
- show('theme');heading('第一班　/　出车前','今天去哪个站？',themes[s.theme][1]);foot('选站以后，去街上走走','站点及人物为原创');
- hint(themes[s.theme][2]);const r=row();for(const [k,v] of Object.entries(themes)){const b=btn(v[0],()=>{s.theme=k;themePage();},'action theme-'+k);b.setAttribute('aria-pressed',String(k===s.theme));r.append(b);}
- if(s.theme==='red'){const j=row();for(const job of ['全职','兼职'])j.append(btn((s.job===job?'✓ ':'')+job,()=>{s.job=job;themePage();},'action minor'));}
- const bottom=row();bottom.append(btn('从这里出车 →',()=>{if(s.theme==='red'&&!['兼职','全职'].includes(s.job))s.job='全职';s.mode='hub';log('在'+themes[s.theme][0]+'开始第一班。');hub('面馆那边有餐要取。');},'action primary'));bottom.append(btn('站点依据',origin,'action minor'));
+ setScreen('theme');hud('今天去哪个站？');const t=themes[themeChoice],area=$('station-zones');area.replaceChildren();
+ function pop(key){const e=$('station-pop');e.replaceChildren(el('strong','',themes[key].name+' · '+themes[key].station),ptext(themes[key].rule));e.hidden=false;}
+ const mobile=innerWidth<680,keys=mobile?[themeChoice]:Object.keys(themes);
+ keys.forEach((key,i)=>{
+  const b=button('',()=>{if(key!==themeChoice){themeChoice=key;themePage();}pop(key);},'zone');b.style.left=(i*100/keys.length)+'%';b.style.width=(100/keys.length)+'%';
+  b.setAttribute('aria-label','查看'+themes[key].name+'站房和骑手的规则');b.onpointerenter=()=>{if(key===themeChoice)pop(key);};b.onfocus=()=>pop(key);b.onpointerleave=b.onblur=()=>$('station-pop').hidden=true;area.append(b);
+ });
+ const choices=Object.entries(themes).map(([key,v])=>[v.name,()=>{themeChoice=key;themePage();pop(key);},key===themeChoice?'primary':'']);
+ sheet(t.station,'',choices);
+ const bar=el('div','actions');const select=el('select');select.setAttribute('aria-label','出车班次');
+ for(const [id,name] of [['dawn','早班 · 06:25'],['lunch','午班 · 11:30'],['evening','晚班 · 17:40'],['night','夜班 · 23:30']]){const opt=el('option','',name);opt.value=id;select.append(opt);}select.value=shiftChoice;select.onchange=()=>shiftChoice=select.value;bar.append(select);
+ const weather=el('select');weather.setAttribute('aria-label','出车天气');for(const [v,label] of [['clear','晴天'],['rain','雨天']]){const opt=el('option','',label);opt.value=v;weather.append(opt);}weather.value=weatherChoice;weather.onchange=()=>weatherChoice=weather.value;bar.append(weather);
+ if(themeChoice==='red'){const j=el('select');j.setAttribute('aria-label','岗位');for(const v of ['全职','兼职'])j.append(el('option','',v));j.value=jobChoice;j.onchange=()=>jobChoice=j.value;bar.append(j);}
+ bar.append(button('完整站规',()=>paper(t.name+' · 本局站规',ptext('下表列出本游戏的结算数值。现实制度的适用范围与年份见文末出处。'),stationTable(themeChoice),link(...sourceLinks[themeChoice]))),
+ button('从这里出车 →',()=>{
+  if(returningToWork){returningToWork=false;s.theme=themeChoice;s.shift=shiftChoice;s.startWeather=weatherChoice;s.job=themeChoice==='red'?jobChoice:'众包';delete s.flags.nextJob;nextDay(1);log('到'+t.station+'报到。');persist();}
+  else{s=fresh(themeChoice,shiftChoice);s.playMode=slot;s.startWeather=weatherChoice;if(themeChoice==='red')s.job=jobChoice;lastStreet='';log('在'+t.station+'出车。');city();}
+ },'action primary'));dock.append(bar);
 }
-function newOrder(){
- if(s.carrying.length>=2)return;
- const n=++s.accepted, dest=n%2?'hospital':'estate';
- s.carrying.push({id:n,picked:false,to:dest,fee:5+n%3,due:s.minute+(n%2?36:28)});log('接了桥头面馆到'+places[dest]+'的一单。');hub('去桥头面馆取餐。');
+function offerOrder(){
+ if(screen!=='city')return notify('先办好眼前的交接，再看新派单。');
+ if(s.orders.length>=2)return notify('手里已有两单，送完一单再接。');
+ stop();s.offer=s.offer||offerAt(s);phone.go('work');citySheet();persist();
 }
-function suggest(){
- const at=s.place, n=s.visits[at]||0, inHand=s.carrying.some(o=>o.picked);
- if(at==='shop'&&s.day>1&&s.minute>=1080&&s.roll<4&&!s.visited.includes('E01'))return 'E01';
- if(at==='estate'&&s.flags.sharedLanding&&s.roll>=4&&s.roll<6&&!s.visited.includes('E02'))return 'E02';
- const eligible=Object.keys(events).filter(id=>{
-  if(id[0]!=='D'||events[id].place!==at)return false;
-  if(['D05','D09','D16','D17','D19','D23'].includes(id)&&!inHand)return false;
-  if(['D04','D18'].includes(id)&&!s.carrying.some(o=>!o.picked))return false;
-  if(id==='D03'&&s.carrying.filter(o=>o.picked).length<2)return false;
-  if(id==='D28'&&!s.flags.tookBreak)return false;
-  if(id==='D24'&&!s.flags.westGate&&!s.flags.learnedRoute&&s.day===1)return false;
-  if(['D11','D13','D21','D22','D27'].includes(id)&&s.day===1&&s.log.length<5)return false;
-  if(id==='D26'&&s.log.length<3)return false;
-  if(id==='D20'&&!inHand)return false;
-  if(s.flags.lastOffer===id)return false;
+function skipOrder(){s.offer=null;log('略过了一次派单。');citySheet();phone.refresh();persist();}
+function acceptOrder(){
+ if(screen!=='city'||!s.offer)return;
+ const o=accept(s);if(!o)return;log('接下 #'+code(o.id)+'，'+byNode.get(o.from).name+' → '+byNode.get(o.to).name+'。');planChanged();
+}
+function planChanged(){
+ stop();if(screen!=='city'){persist();phone.refresh();return;}
+ phone.go('map');hud();citySheet();persist();arrivals();
+}
+function noonKind(){
+ const site=byNode.get(s.p.at);
+ if(site)return site.kind;if(node(s.p.at).y===RIVER||node(s.p.at).y===RIVER+1)return 'crossing';return 'street';
+}
+function sideAt(){
+ if(s.p.to!==null)return null;const kind=noonKind(),having=s.orders.length>0,picked=s.orders.some(o=>o.picked);
+ if((s.lottery===0||s.lottery===1)&&/面馆|面庄/.test(byNode.get(s.p.at)?.name)&&s.minute%1440>=1080&&!s.visited.includes('E01'))return 'E01';
+ if(s.lottery===2&&kind==='estate'&&s.flags.sharedLanding&&!s.visited.includes('E02'))return 'E02';
+ const pool=Object.keys(events).filter(id=>{
+  if(id[0]!=='D'||events[id].place!==kind||id===s.flags.justLeft)return false;
+  if(id==='D03')return s.orders.length===2;
+  if(['D04','D18'].includes(id))return false;
+  if(id==='D05')return false; // Open the queue at the hospital handoff.
+  if(id==='D09')return false; // The optional conversation belongs to the handoff itself.
+  if(['D15','D16','D17','D19'].includes(id))return false;
+  if(id==='D20')return s.orders.filter(o=>o.picked).length===2;
+  if(id==='D07')return picked&&weatherAt(s)==='rain'&&s.minute%1440>=1080;
+  if(id==='D08')return weatherAt(s)==='rain';
+  if(['D02','D10','D12','D23'].includes(id))return picked;
+  if(id==='D28')return s.flags.tookBreak&&!having&&/面馆|面庄/.test(byNode.get(s.p.at)?.name);
+  if(['D11','D13','D21','D22','D27'].includes(id))return s.step>4||s.day>1;
+  if(id==='D24')return s.flags.westGate||s.day>1;
+  if(id==='D25')return !having&&/面馆|面庄/.test(byNode.get(s.p.at)?.name);
+  if(id==='D26')return !having&&s.minute%1440>=1000&&s.minute%1440<1260&&!s.flags.keptDinner;
   return true;
  });
- const fresh=eligible.filter(id=>!s.visited.includes(id));const pool=fresh.length?fresh:eligible;
- return pool[(s.sequence+n)%pool.length]||null;
+ const fresh=pool.filter(id=>!s.visited.includes(id));const choices=fresh.length?fresh:pool;
+ return choices[(s.p.at+s.step)%choices.length]||null;
 }
-function hub(message=''){
- ev?.destroy();ev=null;ride=null;s.active=null;s.local=null;s.mode='hub';show('street');heading(themes[s.theme][0]+'　/　'+summary(),places[s.place]);foot('手记已记在这台设备','V 切换视角');
- const ready=s.carrying.filter(o=>o.picked&&o.to===s.place),pending=s.carrying.filter(o=>!o.picked);pendingId=suggest();
- homeOffer=message|| (ready.length?'到了，先把手里的餐送到。':s.place==='shop'&&pending.length?'取餐号已经叫到了。':pendingId?events[pendingId].short:'河面上起了风。');
- hint(homeOffer);const r=row();
- if(ready.length)r.append(btn('交餐 · '+ready.length+' 份',()=>deliver(ready),'action primary'));
- if(s.place==='shop'&&pending.length)r.append(btn('取走 '+pending.length+' 份餐',()=>{pending.forEach(o=>o.picked=true);tickTime(2);log('在取餐口核过餐签，收进保温箱。');hub('取好了。下一站是'+places[pending[0].to]+'。');},'action primary'));
- if((s.place==='station'||s.place==='shop')&&s.carrying.length<2)r.append(btn('接一单',newOrder,ready.length||pending.length?'action':'action primary'));
- if(pendingId)r.append(btn(events[pendingId].title,()=>enter(pendingId)));
- r.append(btn('选条路走',destinations));if(s.place==='station')r.append(btn('进练习场',()=>beginRide('station',true),'action minor'));
- if(s.place==='home'||s.place==='station')r.append(btn('收工',()=>journalPaper(true),'action minor'));
- toolsBar();persist();
+function city(){
+ setScreen('city');s.mode='city';s.encounter=null;s.side=null;hud();citySheet();persist();
 }
-function deliver(ready){
- let earned=0,late=0;for(const o of ready){earned+=o.fee;if(s.minute>o.due)late++;}
- s.carrying=s.carrying.filter(o=>!ready.includes(o));s.income+=earned;s.shiftIncome+=earned;s.delivered+=ready.length;if(s.theme==='yellow')s.flags.yellowReceipt='收入 '+earned+' 元，'+(late?'有晚到记录，可核对服务记录。':'交接在时限内。');tickTime(2);log('交了 '+ready.length+' 份餐，收入 '+earned+' 元。'+(late?'其中 '+late+' 份晚到。':''));hub('交到对方手上了。配送费 '+earned+' 元。');
- if(!s.flags.sawCustomer){s.flags.sawCustomer=true;enter('D09');}
+function citySheet(){
+ if(screen!=='city')return;
+ if(s.crossing)return crossingSheet();
+ const o=active(),dest=target(),onNode=s.p.to===null,here=onNode&&byNode.get(s.p.at),direct=dest!=null&&nav().path.length>1;
+ sideOffer=onNode?sideAt():null;
+ const actions=[];
+ if(!o){
+  actions.push([s.offer?'看这份派单':'看看附近的单',offerOrder,'primary']);
+  if(here?.kind==='course')actions.push(['进场练绕桩',beginRace]);
+ }else if(s.p.at===targetOf(o)&&onNode){actions.push([o.picked?'回到交接门口':'回到取餐窗口',()=>{s.holdAt=null;arrivals();},'primary']);}
+ if(direct)actions.push(['沿导航骑一段',assist,o?'primary':'']);
+ if(!direct&&dest!=null&&onNode&&s.p.at===dest&&s.waypoint!=null)actions.push(['结束这段导航',()=>{s.waypoint=null;planChanged();}]);
+ if(sideOffer&&here?.kind!=='course'){const id=sideOffer;actions.push([events[id].title,()=>enterEvent(id)]);}
+ if(sideOffer!=='D25'&&(here?.kind==='shop'||here?.kind==='station'))actions.push(['歇脚和吃饭',breakMenu]);
+ if(!o&&s.step<2&&!dest)actions.push(['怎么看方向',help]);
+ const title=s.waypoint!=null?'前往 '+byNode.get(s.waypoint).name:o?(o.picked?'送往 ':'取餐 · ')+byNode.get(targetOf(o)).name:here?here.name:(lastStreet||'苏河街区');
+ let text=o?(o.picked?'餐在箱里。':'餐号 '+code(o.id)+'。')+'约定 '+clock(o.due)+' 前送达。':s.offer?'手机上有一份派单。':'按 W A S D 或方向键，沿街骑行。';
+ if(s.waypoint!=null)text='导航到'+byNode.get(s.waypoint).name+'。';
+ if(autoKey&&nav()?.path.length>1)text='正沿'+roadName(nav().path[0],nav().path[1])+'骑行。';
+ if(slot==='career'&&!o&&!dest)text='职业目标　余额 '+money(cash(s))+' / 60 元。';
+ sheet(title,text,actions);
 }
-function destinations(){
- show('street');heading(summary(),'从'+places[s.place]+'出发');hint('选好去处，就能上车。');const r=row();
- const preferred=s.carrying.map(o=>o.picked?o.to:'shop');const ordered=[...new Set([...preferred,...links[s.place],...Object.keys(places)])].filter(x=>x!==s.place);
- for(const p of ordered){r.append(btn(places[p]+(preferred.includes(p)?' · 有单':''),()=>beginRide(p),preferred.includes(p)?'action primary':'action'));}
- const z=row();z.append(btn('留在这里',()=>hub(),'action minor'));toolsBar();
+function help(){paper('在街上怎样骑',ptext('键位顺着街道的四个方向：W ↗、D ↘、S ↙、A ↖。方向键或画面上的箭头也能用。松开就停。'),ptext('手机地图会标出下一条街和方向。点「沿导航骑一段」会骑到下个路口，耗时与手动相同。'),ptext('看手机读消息时停车，钟会等你。行车、等餐和上下楼都会走钟。'));}
+function assist(){
+ const n=nav();if(!n||n.path.length<2)return arrivals();keys=[];autoKey=direction(n.path[0],n.path[1]);citySheet();
 }
-function enter(id,resume=false){
- if(!events[id])return hub();show('event');dock.className='event';s.mode='event';s.active=id;if(!resume)s.local=null;const item=events[id];heading(item.era||places[item.place],item.title);foot(themes[s.theme][0]+'　·　'+clockTime(), 'V 切换视角');const host=el('div');dock.append(host);localArt=s.local||{};
- const targetOrder=s.carrying.find(o=>!o.picked);
- ev=openEvent(id,{orderId:targetOrder?.id,theme:s.theme,view:s.view,state:s,localState:s.local,notify,onChange(l){s.local=l;localArt=l;persist();},cancel(){s.flags.lastOffer=id;hub('先离开这里。');},
- async askCustomer(text,signal){
-  if(!s.online)return null;
-  const resp=await fetch('/api/scene',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,scene:'D09',theme:s.theme}),signal});
-  if(!resp.ok)return null;const answer=await resp.json();if(!signal.aborted&&screen==='event'&&s.active==='D09')notify(answer.mode==='online'?'在线顾客已回复':'使用内置对白');return answer.reply;
- },
- finish(result){
-  if(!s.visited.includes(id))s.visited.push(id);s.flags.lastOffer=id;Object.assign(s.flags,result.flags);s.relationship+=result.relationship||0;
-  // Interview reenactments are kept in the diary, outside today's wallet.
-  if(!item.era){
-   tickTime(result.minutes);s.income+=result.income||0;s.shiftIncome+=result.income||0;
-   const change=result.orderAdjustment, order=s.carrying.find(o=>o.id===change?.orderId);
-   if(order&&!order.adjusted){order.due+=change.extraMinutes;order.adjusted=true;log('店里出餐慢，订单 '+order.id+' 核实后补了 '+change.extraMinutes+' 分钟。');}
-   if(targetOrder&&(result.flags?.soupReady||result.flags?.noodleRhythm))targetOrder.picked=true;
-   if(result.flags?.trialRole)s.job=result.flags.trialRole;
-   if(result.flags?.sharedLanding){const handoff=s.carrying.find(o=>o.to==='estate'&&o.picked);if(handoff){s.carrying=s.carrying.filter(o=>o.id!==handoff.id);s.income+=handoff.fee;s.shiftIncome+=handoff.fee;s.delivered++;}}
-   if(result.flags?.drinkDeclined){const refused=s.carrying.find(o=>o.picked);if(refused)s.carrying=s.carrying.filter(o=>o.id!==refused.id);}
+function arrivals(){
+ if(screen!=='city'||s.p.to!==null)return false;
+ const id=s.p.at;const on=s.orders.filter(o=>targetOf(o)===id);
+ if(on.length&&s.holdAt!==id&&(s.waypoint==null||s.waypoint===id)){
+  const o=on.find(o=>o.id===s.activeId)||on[0];s.activeId=o.id;s.waypoint=null;meet(o);return true;
+ }
+ if(s.waypoint===id){s.waypoint=null;notify('到了'+byNode.get(id).name+'。');phone.refresh();}
+ return false;
+}
+function meet(o,resume=false){
+ if(!o||s.p.to!==null||s.p.at!==targetOf(o))return;
+ setScreen('meet');s.mode='meet';s.offer=null;if(!resume)s.encounter={id:o.id,shop:!o.picked,stage:0};
+ phone.toggle(false);hud();meetSheet();persist();
+}
+function leaveDoor(){s.holdAt=s.p.at;city();phone.go('map');}
+function meetSheet(){
+ const enc=s.encounter,o=s.orders.find(v=>v.id===enc?.id);if(!o)return city();
+ const pick=pickups.find(v=>v.key===o.pickup)||pickups[0],delivery=handoffs[o.door],stage=enc.stage;
+ if(enc.shop){
+  if(!stage){
+   const wait=counterWait(o,s.minute);
+   const items=[[pick.action,()=>{spend(s,wait.minutes);o.overwait=wait.extra;enc.stage=1;const more=verifyDelay(o);log('#'+code(o.id)+(wait.minutes?' 到店等了 '+wait.minutes+' 分钟。':' 到店时餐已备好。')+(more?'报备核实，补 '+more+' 分钟。':''));meetSheet();hud();persist();},'primary']];
+   if(o.theme==='orange'&&pick.extra&&!o.reported)items.push(['报备慢出餐',()=>{o.reported=true;notify('已报备，等店员出餐后核实。');meetSheet();persist();}]);
+   if(!enc.asked)items.push(['问店员还要多久',()=>{enc.asked=true;meetSheet();persist();}]);
+   if(['stove','steam'].includes(pick.key))items.push(['在窗口看出餐进度',()=>enterEvent(pick.key==='steam'?'D18':'D04',false,true)]);
+   if(s.orders.length>1)items.push(['先去另一单',()=>{s.activeId=s.orders.find(v=>v.id!==o.id).id;leaveDoor();}]);
+   sheet('店员 · '+byNode.get(o.from).name,enc.asked?'店员看了眼餐签：“'+(wait.minutes?'大约还要 '+wait.minutes+' 分钟。':'已经好了，核对餐号就能拿。')+'”':'“'+pick.quote+'”',items);
+  }else sheet('取餐号 '+code(o.id),o.adjusted?'封签已贴好。报备核实，这单补了 3 分钟。':'店员把贴好餐签的袋子递过来。',[['核对 '+code(o.id)+'，装进餐箱',()=>{o.picked=true;log('#'+code(o.id)+' 已取餐，去'+byNode.get(o.to).name+'。');city();phone.go('map');},'primary']]);
+ }else{
+  if(!stage){
+   const items=[[delivery.action,()=>{if(o.door==='bell'){o.notice=arrivalText.bell;}spend(s,o.handoff+(o.door==='lift'?2:o.door==='downstairs'?1:0));enc.stage=1;meetSheet();phone.refresh();hud();persist();},'primary']];
+   if(contactPhase(s,o.id))items.push(['给顾客发消息',()=>phone.setChat(o.id)]);
+   if(o.door==='recycling')items.push(['交完餐，顺手带到楼下垃圾点',()=>{spend(s,o.handoff+3);enc.stage=1;enc.note='先把餐交妥，又花三分钟带了袋垃圾。顾客说谢谢。';meetSheet();hud();persist();}]);
+   if(o.door==='change'&&!enc.sideDone)items.push(['看楼栋图，核对单元',()=>enterEvent('D15',false,true)]);
+   if(o.door==='lift'&&!enc.sideDone)items.push(['商量在楼梯间碰面',()=>enterEvent('D17',false,true)]);
+   if(o.door==='ward'&&!enc.sideDone)items.push(['去看看电梯队伍',()=>enterEvent('D05',false,true)]);
+   if(o.door==='door'&&!enc.sideDone){const side=o.id%2?'D16':'D19';items.push([side==='D16'?'检查袋底的水迹':'听顾客说说想画什么',()=>enterEvent(side,false,true)]);}
+   sheet(customerPresent(o.door,0)?'收餐人':'顾客留言','“'+delivery.quote+'”',items);
+  }else{
+   const notifyCustomer=['quiet','meeting'].includes(o.door);
+   const actions=[[notifyCustomer?'发到达消息，确认送达':'确认送达',()=>{
+   if(notifyCustomer)o.notice=arrivalText[o.door];
+   const r=receipt(s,o);if(!r)return;log('#'+code(o.id)+' '+(enc.note||delivery.note)+(notifyCustomer?'，已发到达消息':'')+'，配送费 '+money(r.fee)+' 元。');
+   notify('配送费 +'+money(r.fee)+' 元 · '+(r.late?'晚到 '+r.late+' 分钟':'准时送达'));s.holdAt=null;city();if(!arrivals()&&active())phone.go('map');
+   if(slot==='career'&&!s.flags.goalReached&&cash(s)>=60){s.flags.goalReached=true;log('职业目标达成，余额达到 60 元。');persist();paper('攒到 60 元了',ptext('这一程共交了 '+completed(s)+' 单，账上有 '+money(cash(s))+' 元。'),button('继续跑',()=>modal.close()),button('收工结账',()=>{modal.close();endShift();}));}
+   },'primary']];
+   if(customerPresent(o.door,stage)&&!enc.spoken){
+    const speak=(question,reply)=>{enc.spoken='你说：“'+question+'”　顾客说：“'+reply+'”';if(!s.visited.includes('D09'))s.visited.push('D09');log('#'+code(o.id)+' '+enc.spoken);meetSheet();persist();};
+    actions.push(['当面说声谢谢',()=>speak('谢谢，您慢用。','辛苦了，路上慢点。')],['问顾客愿不愿写评价',()=>speak('吃过以后，方便的话能写个评价吗？','好，我吃过再说。')]);
+   }
+   sheet(byNode.get(o.to).name,enc.spoken||enc.note||delivery.note+'。',actions);
   }
-  log((item.era?'〔采访回看〕':'')+result.note);s.history.push(id);if(s.history.length>160)s.history.shift();hub(result.note);if(classroom&&id==='D03'){const p=openPaper('同一条路，两个人看见了什么？');para(p,result.note);para(p,'采访中的骑手先送远单。近单顾客在地图上看到他经过自家门口，取消了订单，还向平台投诉。');link(p,'《人物》原文 · 佩奇与可乐',article);const r=el('div','actions');p.append(r);r.append(btn('再排一次',()=>{closePaper();enter('D03');}),btn('返回主游戏',()=>location.assign('/')));}
- }});
- ev.render(host);toolsBar();if(id==='D09'){const bar=dock.querySelector('.dock-tools');bar.append(btn(s.online?'关闭在线对白':'启用在线对白',async e=>{const target=e.currentTarget;if(s.online){s.online=false;}else{s.online=await consent();}target.textContent=s.online?'关闭在线对白':'启用在线对白';persist();},'tool'));}persist();
+ }
 }
-function consent(){
- return new Promise(resolve=>{const p=openPaper('让顾客在线回复？');para(p,'服务端会从你的话里提取「解释迟到」等情境词，再发给 OpenAI。这里只说虚构的交接情况。也可以用内置对白玩完。');let result=false;dialog.addEventListener('close',()=>resolve(result),{once:true});p.append(btn('用内置对白',closePaper),btn('开启在线对白',()=>{result=true;closePaper();}));});
+function enterEvent(id,resume=false,returnDoor=false){
+ if(!events[id])return;
+ if(!resume)s.side={id,local:null,returnDoor,orderId:active()?.id??null};
+ setScreen('event');s.mode='event';hud(events[id].title);dock.classList.add('event');
+ const host=el('div');dock.append(host);
+ function exit(){
+  const back=s.side?.returnDoor,o=s.orders.find(v=>v.id===s.side?.orderId);event=null;s.flags.justLeft=id;s.side=null;
+  if(back&&s.encounter&&o){meet(o,true);return;}s.holdAt=s.p.at;city();
+ }
+ event=openEvent(id,{theme:s.theme,view:'third',state:s,localState:s.side.local,orderId:s.side.orderId,notify,
+ onChange(l){s.side.local=l;persist();},cancel:exit,finish(result){
+  const back=s.side?.returnDoor,order=s.orders.find(v=>v.id===s.side?.orderId);
+  if(!s.visited.includes(id))s.visited.push(id);
+  const meal=result.meal?takeBreak(s,result.meal,true):null;
+  log((events[id].era?'〔采访回看〕':'')+(meal||result.note));Object.assign(s.flags,result.flags);
+  if(!events[id].era){spend(s,result.minutes||0);if(result.income)s.receipts.push({fee:result.income,note:result.note});}
+  if(result.flags?.keptDinner){s.lastMeal=s.minute;s.strain=Math.max(0,s.strain-15);}
+  if(result.flags?.trialRole){s.flags.nextJob=result.flags.trialRole;s.flags.nextStation='red';}
+  if(back&&order&&s.encounter?.shop&&['D04','D18'].includes(id)){
+   if(result.flags?.soupReady||result.flags?.noodleRhythm){
+    order.overwait=Math.max(0,(result.minutes||0)-order.prep);order.reported=order.reported||!!result.orderAdjustment;verifyDelay(order);s.encounter.stage=1;
+   }else if(result.flags?.kitchenReturn&&s.orders.length>1){s.activeId=s.orders.find(v=>v.id!==order.id).id;s.encounter=null;}
+  }
+  if(result.flags?.peerTookOrder||result.flags?.drinkDeclined||result.flags?.replacementPending){if(order)s.orders=s.orders.filter(x=>x.id!==order.id);s.activeId=s.orders[0]?.id??null;}
+  if(back&&s.encounter){s.encounter.sideDone=true;
+   if(id==='D17'&&result.flags?.sharedLanding){s.encounter.stage=1;s.encounter.note='在'+result.flags.landingFloor+'层楼梯间碰面。';}
+   if(id==='D05'&&result.flags?.hospitalHandoff){s.encounter.stage=1;s.encounter.note='到了楼层口，顾客接过了餐。';spend(s,result.minutes||0);}
+   if(id==='D19'){s.encounter.stage=1;s.encounter.note=result.flags?.drewOnPaper?'画纸和餐袋一起交到了顾客手里。':'你说明还要赶路，把餐袋递给了顾客。';}
+  }
+  exit();if(meal)notify(meal);
+  if(demo&&id==='D03')paper('顾客在地图上看见了什么？',ptext(result.note),ptext('报道中的骑手先送远单。近单顾客看见定位经过自己家，取消订单，还向平台投诉。'),link(...sourceLinks.article),button('再排一次',()=>{modal.close();enterEvent('D03');}),link('回到主游戏','/'));
+ }});event.render(host);persist();
 }
-function beginRide(to,race=false){
- controls={};s.mode=race?'race':'ride';s.active=null;show('street');heading(race?'封闭场地　/　技能练习':'前往　/　'+places[to],race?'绕桩与停靠':places[s.place]+'出发');foot('W 前进 · S 减速 · A / D 转向','V 切换视角');
- let stepped=false;
- ride=createRide({district:to,race,view:s.view,onArrive(state){ride=null;controls={};if(race){s.flags.racePlayed=true;const prev=s.flags.bestScore;s.flags.bestScore=Math.max(prev||0,state.score||0);log('在封闭场练了一圈，停好车再回站。');hub();raceResult(state,prev);return;}
- s.place=to;s.visits[to]=(s.visits[to]||0)+1;tickTime(4);s.flags.lastOffer='';hub();},onCancel(){ride=null;controls={};hub('停好车，回到出发处。');}});rideState=ride.getState();
- function paintControls(){dock.replaceChildren();recordEl=hint('');lastReadout='';const d=el('div','move-row'+(stepped?'':' touch-only'));dock.append(d);
-  for(const [k,label,verb] of [['a','← 左','left'],['w','↑ 前','approach'],['s','↓ 慢','slow'],['d','右 →','right']]){
-   const b=btn(label,()=>{if(stepped&&ride)ride.step(verb);},'action');if(!stepped){b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);controls[k]=true;};b.onlostpointercapture=b.onpointerup=b.onpointercancel=()=>{controls[k]=false;};}d.append(b);}
-  const r=row();r.append(btn(stepped?'连续骑行':'分步骑行',()=>{stepped=!stepped;controls={};paintControls();},'action minor'),btn('停车返回',()=>ride?.cancel(),'action minor'));toolsBar();}paintControls();persist();
+function beginRace(){
+ setScreen('race');s.mode='race';hud('安全练车场');
+ race=createRide({race:true,view:'first',onArrive:r=>{s.best=Math.max(s.best||0,r.score);log('场内绕桩练习 '+r.score+' 分。');race=null;city();notify('练习结束 · '+r.score+' 分');}});raceState=race.getState();
+ sheet('场内绕桩','W 加速，A / D 转向，S 减速。到停车线停稳。',[['向前',()=>race?.step('forward')],['向左',()=>race?.step('left')],['向右',()=>race?.step('right')],['减速',()=>race?.step('slow')],['离开练习',()=>{race?.cancel();race=null;city();}] ]);persist();
 }
-function raceResult(q,prev){const p=openPaper('这一圈骑完了');para(p,'用时 '+Math.round(q.seconds)+' 秒，练习得分 '+q.score+'。'+(prev!=null?'上次最高 '+prev+' 分。':''));para(p,q.feedback||'车停好了。');if(Array.isArray(q.trace)&&q.trace.length){const chart=el('canvas');chart.width=380;chart.height=75;chart.style.cssText='width:100%;background:#dcd9bc;image-rendering:pixelated';chart.setAttribute('aria-label','两条线是自己的行车轨迹和同场参考线');p.append(chart);const c=chart.getContext('2d');for(const [points,color] of [[q.referenceTrace,'#a69273'],[q.trace,'#356956']]){if(!points?.length)continue;c.beginPath();c.strokeStyle=color;c.lineWidth=2;points.forEach((v,i)=>{let x=8+v.progress*364,y=38+v.lane*28;i?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();}para(p,'绿线是你的路线，土黄色是同场参考线。');}p.append(btn('再骑一圈',()=>{closePaper();beginRide('station',true);}),btn('回配送站',closePaper));}
-function journalPaper(end){const p=openPaper(end?'今天就收到这里？':'这一班的手记');para(p,'第 '+s.day+' 班　·　送达 '+s.delivered+' 份（累计）');const amount=el('div','receipt',s.shiftIncome+' 元');p.append(amount);para(p,'这一班已入账。'+(s.carrying.length?'手里还有 '+s.carrying.length+' 份餐。收工时请站点接手，未交单不计收入。':'手头的餐已经处理完。'));
- if(s.carrying.length){for(const o of s.carrying)para(p,'餐签 '+o.id+' · '+places[o.to]+' · '+(o.picked?'已取':'待取')+' · '+(o.due-s.minute>=0?'还剩 '+(o.due-s.minute)+' 分钟':'晚了 '+(s.minute-o.due)+' 分钟')+(o.adjusted?'（已补时）':''));}
- const list=el('ul','entries');s.log.slice(-5).forEach(x=>list.append(el('li',null,x.at+'　'+x.text)));p.append(list);if(!end&&s.theme==='yellow'&&s.flags.yellowReceipt)para(p,'上笔结算　'+s.flags.yellowReceipt);
- if(!end&&s.theme==='red')para(p,'本站岗位　'+s.job+'。'+(s.job==='全职'?'可查看全职合同与五险一金说明。':'可查看该岗位的意外与健康医疗保障说明。'));
- if(!end&&s.mode==='event'&&events[s.active])para(p,'出处　'+events[s.active].source);
- if(end){const input=el('textarea');input.maxLength=100;input.placeholder='今天想留下一句什么？（可留空）';input.value=s.finalLine;input.setAttribute('aria-label','这班手记的最后一句');p.append(input,btn('写下这页',()=>{s.finalLine=input.value.trim();if(s.carrying.length)log('收工前交接了 '+s.carrying.length+' 份未完成订单。');s.carrying=[];s.mode='journal';closePaper();endPage();}));}
- else if(s.mode==='hub')p.append(btn('今天收工',()=>journalPaper(true)));
- p.append(btn('继续这一班',closePaper));}
-function endPage(){show('journal');heading('第 '+s.day+' 班　/　收工手记','今天跑到这里');hint(s.finalLine||s.log.at(-1)?.text||'收好餐箱，在门口歇一会儿。');const r=row();const amt=el('span','times',s.shiftIncome+' 元');r.append(amt,btn('再过一班',()=>nextDay(1),'action primary'),btn('过几周再来',()=>nextDay(14)),btn('合上手记',()=>{persist();title();},'action minor'));foot('已保存，随时可以回来','送达 '+s.delivered+' 份 · 累计 '+s.income+' 元');persist();}
-function nextDay(days){s.day+=days;s.minute=690;s.place='station';s.shiftIncome=0;s.finalLine='';s.flags.tookBreak=days>1||s.flags.tookBreak;s.flags.lastOffer='';s.sequence++;hub('车还在棚里。');}
-function keyName(key){return ({arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'})[key]||key;}
-window.addEventListener('keydown',e=>{if(dialog.open||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;const k=keyName(e.key.toLowerCase());if(screen==='title'||screen==='theme'||screen==='journal')return;
- if(k==='v'&&!e.repeat){e.preventDefault();changeView();document.querySelectorAll('.dock-tools .tool:first-child').forEach(b=>b.textContent=s.view==='first'?'切到第三人称〔V〕':'切到第一人称〔V〕');}
- if(ride&&['w','a','s','d'].includes(k)){e.preventDefault();controls[k]=true;}
- if(k==='escape')help();
-});window.addEventListener('keyup',e=>{controls[keyName(e.key.toLowerCase())]=false;});window.addEventListener('blur',()=>controls={});
-document.addEventListener('visibilitychange',()=>{controls={};lastFrame=0;});
-function frame(ts){const dt=lastFrame?Math.min(.06,(ts-lastFrame)/1000):0;lastFrame=ts;
- if(!document.hidden&&!paused){clock+=dt;if(ride){const active=ride;rideState=active.tick(dt,controls);if(active===ride&&recordEl){const str=(rideState.phase==='parking'?'已到停车区，按 S 停稳。':rideState.feedback||'看前方标线，按 W 出发。')+'　'+Math.min(100,Math.round(rideState.progress*100))+'%';if(str!==lastReadout){recordEl.textContent=str;lastReadout=str;}}}}
- if(!document.hidden&&ts-lastPaint>=(reduced.matches?125:32)){lastPaint=ts;
-  const rs=ride?rideState:null, info=screen==='event'?localArt:{};
-  drawScene(canvas,{...(rs||{}),screen,id:ride?(s.mode==='race'?'B03':'B02'):screen==='event'?s.active:screen==='theme'?'T00':'B02',theme:s.theme,view:s.view,stage:info.stage||0,choice:info.choice,progress:rs?.progress??Math.min(1,(info.progress||0)/8),district:rs&&places[rs.district]?places[rs.district]:places[s.place],sceneInfo:rs?.sceneInfo||info,night:s.minute>=1080,weather:s.active==='D07'||s.active==='D08'?'rain':'clear',income:s.shiftIncome},clock);}
- requestAnimationFrame(frame);}
-if(classroom){s=blank();s.place='crossing';s.carrying=[{id:1,picked:true,to:'hospital',fee:6,due:735},{id:2,picked:true,to:'estate',fee:6,due:710}];enter('D03');}else title();
+function endShift(){
+ if(!['city','meet'].includes(screen))return;
+ const pending=s.orders.length;
+ paper('现在收工？',ptext(pending?'手上有 '+pending+' 单。收工会转交站点接手，未送达的单没有配送费。':'餐箱已经空了。'),button('继续这一班',()=>modal.close()),button('交班，结账',()=>{
+  modal.close();for(const o of s.orders)log('#'+code(o.id)+' 转交站点。');s.orders=[];s.offer=null;s.activeId=null;s.waypoint=null;s.encounter=null;endPage();}));
+}
+function endPage(){
+ setScreen('end');s.mode='end';hud('第 '+s.day+' 班 · 收工');const line=s.diary.at(-1)?.text||'今天还没有送出一份餐。';
+ sheet('本班入账　¥ '+money(shiftCash(s)),line,[['看这班手记',()=>paper('这一班怎么过的',...s.diary.slice(s.shiftStart).map(l=>ptext(l.at+'　'+l.text)))],['明天继续',()=>nextDay(1),'primary'],['下班次换站或改时间',()=>{returningToWork=true;themeChoice=s.theme;shiftChoice=s.shift;weatherChoice=s.startWeather;jobChoice=s.job==='兼职'?'兼职':'全职';themePage();}],['歇两周再来',()=>nextDay(14)],['合上手记',()=>{persist();title();}] ]);persist();
+}
+function nextDay(days){
+ s.mealBox='home';s.packedMeal=false;s.flags.keptDinner=false;if(s.flags.nextJob){s.theme=s.flags.nextStation||s.theme;s.job=s.flags.nextJob;}delete s.flags.nextJob;delete s.flags.nextStation;
+ s.day+=days;s.minute=times[s.shift];s.lastMeal=s.minute;s.strain=0;s.weatherStart=s.minute;s.crossing=null;s.passKey=null;s.shiftIndex=s.receipts.length;s.shiftStart=s.diary.length;s.p=parked(stationId(s.theme));s.holdAt=null;s.flags.justLeft=null;s.flags.tookBreak=days>1||s.flags.tookBreak;lastStreet='';
+ log(days>1?'歇了两周，今天回来看看。':'又到出车时间。');city();
+}
+function resume(){
+ if(s.mode==='end')return endPage();if(s.mode==='meet'&&s.encounter)return meet(s.orders.find(o=>o.id===s.encounter.id),true);
+ if(s.mode==='event'&&s.side&&events[s.side.id])return enterEvent(s.side.id,true);city();if(!arrivals()&&active()&&!s.crossing)phone.go('map');
+}
+const arrows={ArrowUp:'w',ArrowRight:'d',ArrowDown:'s',ArrowLeft:'a'};
+for(const k of ['a','w','s','d']){const b=button(ARROW[k],()=>{},'arrow-key glass');b.setAttribute('aria-label','向 '+ARROW[k]+' 骑行');b.dataset.key=k;
+ b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);autoKey=null;keys=[k];};b.onpointerup=b.onpointercancel=()=>keys=[];$('pad').append(b);}
+addEventListener('keydown',e=>{
+ if(e.defaultPrevented||modal.open||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+ const k=arrows[e.key]||e.key.toLowerCase();if(['city','race'].includes(screen)&&DIR[k]){e.preventDefault();autoKey=null;if(!keys.includes(k))keys.push(k);}
+ if(k==='escape'){if(phone.open)phone.toggle(false);else if(screen==='city')help();}
+});
+addEventListener('keyup',e=>{const k=arrows[e.key]||e.key.toLowerCase();keys=keys.filter(v=>v!==k);});addEventListener('blur',stop);
+document.addEventListener('visibilitychange',()=>{stop();lastFrame=0;if(document.hidden)persist();});addEventListener('pagehide',persist);
+function breakMenu(){
+ const n=needs(s),here=byNode.get(s.p.at),kitchen=/面馆|面庄/.test(here?.name);
+ paper('停好车，歇一会儿',ptext('疲惫 '+n.fatigue+' / 100　饱腹 '+n.meal+' / 100。'+(s.orders.length?'手头有 '+s.orders.length+' 单，吃饭时也在计时。':'餐箱里没有待送的单。')),
+  ...mealOptions(s,kitchen).map(choice=>button(mealLabel(choice),()=>{const result=takeBreak(s,choice.id,kitchen);if(!result)return;modal.close();log(result);city();notify(result);})));
+}
+function stopForHealth(collision=false){
+ stop();s.crossing=null;
+ for(const o of s.orders)log('#'+code(o.id)+' 转交站点，未计配送费。');
+ s.orders=[];s.offer=null;s.activeId=null;s.waypoint=null;s.encounter=null;
+ const reason=collision?'路口发生了碰撞，你停下车，站点安排同事接走了手里的单。':'身体有些撑不住了。你把车停稳，联系站点交班，今天先休息。';
+ log(reason);endPage();paper(collision?'路口停工':'身体不适 · 停工',ptext(reason),button('查看本班结账',()=>modal.close()));
+}
+function crossingSheet(){
+ if(!s.crossing)return;const {key}=s.crossing,items=[['等绿灯再走',()=>{
+  const g=signal(s.p.at,key,s.minute);if(!g.green)spend(s,g.wait);s.crossing=null;s.passKey=key;autoKey=key;citySheet();persist();
+ },'primary'],['先靠边看看手机',()=>phone.go(active()?'chat':'home')],['趁红灯穿过去',()=>{
+  const g=signal(s.p.at,key,s.minute);s.crossing=null;
+  if(!g.green&&crossingIncident(weatherAt(s)==='rain'))return stopForHealth(true);
+  if(!g.green)log('红灯时穿过了路口。');s.passKey=key;autoKey=key;citySheet();persist();
+ }]];
+ sheet('红灯 · '+(lastStreet||horizontal[node(s.p.at).y]),weatherAt(s)==='rain'?'车灯照在湿路上，斑马线还有人。':'横向车流在走，路沿有人准备过街。',items);
+}
+function rideFrame(dt){
+ const n=needs(s);if(n.meal===0||n.energy===0)return stopForHealth();
+ if(n.meal<24&&!mealWarn){mealWarn=true;notify('肚子饿了。到店或回站可以停下来吃饭。');}
+ if(n.energy<24&&!energyWarn){energyWarn=true;notify('有点撑不住了，找个店或站点坐一会儿。');}
+ if(n.meal>30)mealWarn=false;if(n.energy>30)energyWarn=false;
+ if(s.crossing)return;
+ if(phone.open&&phone.app!=='map')return;
+ const k=keys.at(-1)||autoKey;
+ if(!k){if(!phone.open&&!s.offer)spend(s,dt/SEC_PER_MIN);return;}
+ if(s.p.to===null&&neighbor(s.p.at,k)!==null&&intersection(s.p.at)&&s.passKey!==k&&!signal(s.p.at,k,s.minute).green){
+  stop();s.crossing={key:k};crossingSheet();persist();return;
+ }
+ s.passKey=null;
+ const old=s.p.at,wasParked=s.p.to===null,step=move(s.p,k,dt*ridePace(weatherAt(s))/SEC_PER_MIN);
+ if(!step.distance)return;
+ spend(s,step.distance/ridePace(weatherAt(s)));
+ if(wasParked){s.offer=null;s.holdAt=null;sideOffer=null;citySheet();if(phone.app==='work'&&phone.open)phone.refresh();}
+ if(s.p.to!==null)lastStreet=roadName(s.p.at,s.p.to);
+ if(step.arrived){lastStreet=roadName(old,s.p.at);s.step++;s.flags.justLeft=null;autoKey=null;if(!arrivals())citySheet();persist();}
+}
+function frame(timestamp){
+ const dt=lastFrame?Math.min(.09,(timestamp-lastFrame)/1000):0;lastFrame=timestamp;
+ if(!document.hidden){
+  if(!reading){
+   animation+=dt;if(screen==='city')rideFrame(dt);
+   else if(screen==='race'&&race){const r=race;const state=r.tick(dt,Object.fromEntries(keys.map(k=>[k,true])));if(r===race)raceState=state;}
+  }
+  if(timestamp-lastPaint>=(reduced.matches?95:33)){
+   lastPaint=timestamp;
+   if(screen==='city'){street.draw({p:s.p,theme:s.theme,route:nav(),focus:target(),phone:phone.open,minute:s.minute,weather:weatherAt(s)},animation);hud();phone.tick();}
+   else if(screen==='meet'){const o=s.orders.find(v=>v.id===s.encounter?.id);if(o){drawHandoff(canvas,{shop:s.encounter.shop,quiet:!s.encounter.shop&&o.door==='quiet',waiting:!customerPresent(o.door,s.encounter.stage),desk:!s.encounter.shop&&['desk','ward','meeting'].includes(o.door),door:o.door,site:byNode.get(s.p.at),minute:s.minute,weather:weatherAt(s),theme:s.theme,variant:o.pickup,finished:!!s.encounter.stage},animation);phone.tick();}}
+   else if(screen==='title'||screen==='theme'||screen==='end')frontage(canvas,screen==='theme'?'theme':'title',screen==='theme'?themeChoice:s.theme,animation);
+   else if(screen==='event'||screen==='race')drawScene(canvas,{...(screen==='race'?raceState:s.side.local||{}),screen:screen==='race'?'street':'event',id:screen==='race'?'B03':s.side.id,view:screen==='race'?'first':'third',theme:s.theme,sceneInfo:screen==='race'?raceState.sceneInfo:s.side.local||{}},animation);
+  }
+  if(timestamp-lastSave>2300&&screen==='city'){lastSave=timestamp;persist();}
+ }
+ requestAnimationFrame(frame);
+}
+if(demo){s=fresh();s.p=parked(byNode.has(30)?30:stationId('yellow'));enterEvent('D03');}else title();
 requestAnimationFrame(frame);

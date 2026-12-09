@@ -1,31 +1,21 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#192c35">
-<meta name="description" content="骑上电动车，在一片街区送餐、等梯、和人打交道。取材于《外卖骑手，困在系统里》的中文互动游戏。">
-<title>骑手手记 · Beta 1.0</title>
-<link rel="icon" href="/icon.svg" type="image/svg+xml">
-<link rel="preload" href="/type/fusion-12.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/event.css">
-<script type="module" src="/game.js"></script>
-</head>
-<body>
-<header class="mast"><div class="wordmark"><svg viewBox="0 0 22 22" aria-hidden="true"><path fill="currentColor" d="M1 3h4v2h12V3h4v15h-2v2h-5v-2H8v2H3v-2H1z"/><path fill="#24352f" d="M4 8h14v2H4zm5 4h5v2H9z"/></svg><span>骑手手记</span></div><span class="edition">BETA <b>1.0</b></span></header>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#293e42"><meta name="description" content="骑上电动车，在苏河两岸跑一班外卖。取材于《人物》特稿《外卖骑手，困在系统里》。">
+<title>骑手手记 · Beta 2.0</title><link rel="icon" href="/icon.svg"><link rel="preload" href="/type/fusion-12.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/event.css" id="rider-event-styles"><link rel="stylesheet" href="/style.css"><script type="module" src="/game.js"></script>
+</head><body>
 <main id="world" data-screen="title">
-<canvas id="scene" aria-label="骑手所在的像素街区"></canvas>
-<div class="scrim"></div>
-<section id="intro" class="hero">
-<h1>骑手<br>手记<span class="title-dot">。</span></h1>
-<p>在这条街上，跑一班外卖。</p>
-<div class="start-row"><button class="start" id="start">开始游戏 <span aria-hidden="true">→</span></button><button id="origin" class="text-link">取材说明</button></div>
-</section>
-<div id="scene-head" class="scene-head" hidden><span id="eyebrow"></span><h2 id="location"></h2><span id="hud"></span></div>
-<div id="dock" aria-label="当前操作" hidden></div>
-<aside id="toast" role="status" aria-live="polite" hidden></aside>
+<canvas id="street" aria-label="苏河两岸的俯瞰街区" hidden></canvas><canvas id="scene" aria-label="当前地点"></canvas>
+<div id="shade"></div>
+<section id="intro"><h1>骑手<br>手记<span>。</span></h1><p>在苏河两岸，跑一班外卖。</p><div id="start-row"><button id="start" class="start">开始游戏　→</button><button id="origin" class="link-button">取材说明</button></div></section>
+<div id="station-zones" hidden></div><aside id="station-pop" class="glass" role="status" hidden></aside>
+<header id="heading" hidden><div class="location glass"><span class="street-symbol" aria-hidden="true">⌖</span><h1 id="location"></h1></div><div id="instruments" class="glass"><span>余额 <b id="amount"></b></span><span>时间 <b id="clock"></b></span><span>评分 <b id="score"></b></span><span>送达前 <b id="due"></b></span></div></header>
+<button id="phone-toggle" class="glass device-key" aria-controls="phone" aria-expanded="false" hidden>手机</button>
+<aside id="phone" aria-label="骑手手机" hidden><div class="phone-screen"><div class="statusbar"><time id="phone-clock"></time><i aria-hidden="true"></i><span aria-hidden="true">▮▮ ▰</span></div><header class="phone-head"><button id="phone-home" aria-label="手机主屏">‹</button><strong id="phone-title">骑手手机</strong><button id="phone-close" aria-label="收起手机">×</button></header><div id="phone-content"></div><button id="phone-bar" aria-label="返回手机主屏"></button></div></aside>
+<div id="pad" hidden aria-label="街道行车方向"></div><section id="dock" class="glass" aria-label="当前操作" hidden></section>
+<p id="toast" class="glass" role="status" hidden></p>
 </main>
-<footer class="foot"><span class="footer-left"><i aria-hidden="true"></i><span id="foot-left">根据《人物》新闻特稿改编</span></span><span id="foot-right">约 15 分钟 <b>·</b> 可中途存档</span></footer>
-<dialog id="modal" aria-labelledby="modal-title"><div class="paper"><button class="close" id="close" aria-label="关闭">×</button><div id="modal-content"></div></div></dialog>
-<noscript>请开启 JavaScript 进入游戏。</noscript>
-</body></html>
+<dialog id="modal" aria-labelledby="modal-title"><article class="paper"><button id="close" class="close" aria-label="关闭">×</button><div id="modal-content"></div></article></dialog>
+<noscript>请开启 JavaScript 进入游戏。</noscript></body></html>

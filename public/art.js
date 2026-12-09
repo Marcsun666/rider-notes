@@ -423,17 +423,17 @@ function journal(c,w,h,s,t,canvas) {
   const x=w*.73,y=h*.68;rect(c,x-22,y-13,46,28,'#b4906e');rect(c,x-19,y-15,40,25,'#ded1ad');
   for(let i=0;i<4;i++)rect(c,x-14,y-10+i*5,17+(i%2)*6,1,'#ab9c7d');
 }
-function sizing(canvas) {
+function sizing(canvas,sharp=false) {
   const bounds=canvas.getBoundingClientRect();
   const cw=Math.max(1,bounds.width||canvas.clientWidth||canvas.width||600),ch=Math.max(1,bounds.height||canvas.clientHeight||canvas.height||320);
-  const pixels=Math.min(1,Math.min(620/cw,375/ch));
+  const pixels=sharp?Math.min(1.7,globalThis.devicePixelRatio||1):Math.min(1,Math.min(740/cw,450/ch));
   const w=Math.max(1,Math.round(cw*pixels)),h=Math.max(1,Math.round(ch*pixels));
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
   return {w,h};
 }
 export function drawScene(canvas,state={},time=0) {
   if(!canvas||typeof canvas.getContext!=='function')return;
-  const { w,h }=sizing(canvas);
+  const { w,h }=sizing(canvas,state.screen==="event"&&encounterPlate(state.id));
   const c=canvas.getContext('2d',{alpha:false});if(!c)return;
   const t=Number.isFinite(time)?time:0;
   lastFrame.set(canvas,{state,time:t});c.imageSmoothingEnabled=false;
