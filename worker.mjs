@@ -1,5 +1,6 @@
 import {remoteDoor} from './public/contact.js';
-import {chatLimits,letters,shortText,chatDay as shanghaiDate} from './public/chat-limits.js';
+import {chatLimits,letters,shortText,chatDay as shanghaiDate,factCheck} from './public/chat-limits.js';
+export {factCheck};
 const VERSION = "2.1.0-beta.2";
 const MODEL = "gpt-6-luna";
 // Reserve before every upstream attempt, including timeouts. No automatic paid retries.
@@ -91,12 +92,6 @@ async function visitor(request,env){
  if(value&&UUID.test(value[1])&&await digest(key,'cookie|'+value[1])===value[2])return {id:value[1],key,headers:{}};
  const id=crypto.randomUUID(),sig=await digest(key,'cookie|'+id);
  return {id,key,headers:{'Set-Cookie':'rider_visit='+id+'.'+sig+'; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=2592000'}};
-}
-export function factCheck(input){
- if(/站规|扣款|奖惩|五险|补贴|算法|派单规则|申诉|配送费|服务分|骑手评分|平台规则|补几分钟|多少钱一单/.test(input.text))return '站规看手机「站务」，配送费在「账本」里核对。';
- if(/原文|出处|作者|哪一节|引用/.test(input.text))return '手机「GPT」里可以按场景查原文、作者和章节。';
- if(/放哪|放哪里|要不要敲门|怎么交接|能敲门吗/.test(input.text))return input.note+'。';
- return null;
 }
 export class SceneQuota {
  constructor(state){this.storage=state.storage;}

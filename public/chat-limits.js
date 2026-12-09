@@ -3,6 +3,12 @@ const glyphs=new Intl.Segmenter('zh',{granularity:'grapheme'});
 export const letters=text=>Array.from(glyphs.segment(text),part=>part.segment);
 export const shortText=text=>letters(text).slice(0,chatLimits.chars).join('');
 export const chatDay=now=>new Date(now+8*3600000).toISOString().slice(0,10);
+export function factCheck(input){
+ if(/站规|扣款|奖惩|五险|补贴|算法|派单规则|申诉|配送费|服务分|骑手评分|平台规则|补几分钟|多少钱一单/.test(input.text))return '站规看手机「站务」，配送费在「账本」里核对。';
+ if(/原文|出处|作者|哪一节|引用/.test(input.text))return '手机「GPT」里可以按场景查原文、作者和章节。';
+ if(/放哪|放哪里|要不要敲门|怎么交接|能敲门吗/.test(input.text))return input.note+'。';
+ return null;
+}
 
 const key='rider-notes.chat-day';
 let memory={day:'',count:0};
