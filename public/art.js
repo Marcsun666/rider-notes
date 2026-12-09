@@ -1,7 +1,7 @@
 // All world coordinates are in logical pixels. The canvas scales them with a
 // nearest-neighbour pass; controls and accessible text live in the DOM.
 import { drawEncounter, encounterPlate } from './art/encounters.js';
-import {daylight} from './daylight.js';
+import {daylight,atmosphere} from './daylight.js';
 
 const A = new Map();
 const dirtyCanvases = new Set();
@@ -60,7 +60,7 @@ function blend(a,b,t) {
     const z=parseInt(a.slice(i,i+2),16), k=parseInt(b.slice(i,i+2),16);
     return Math.round(z+(k-z)*t);
   });
-  return 'rgb('+col.join(',')+')';
+  return '#'+col.map(value=>value.toString(16).padStart(2,'0')).join('');
 }
 function shade(c,x,y,w,h,color,alpha) {
   c.save(); c.globalAlpha=alpha; rect(c,x,y,w,h,color); c.restore();
@@ -193,10 +193,20 @@ function bike(c,canvas,x,ground,scale,team,occupied) {
   if(image)c.drawImage(image,Math.round(x),Math.round(ground-bh+2*scale),bw,bh);
   else {rect(c,x+3*scale,ground-14*scale,54*scale,5*scale,'#557879');disk(c,x+11*scale,ground-5*scale,4,'#30454b');disk(c,x+50*scale,ground-5*scale,4,'#30454b');}
 }
-function sky(c,w,h,horizon,scroll,night) {
-  const line=Math.ceil(h*horizon);
-  for(let y=0;y<line;y+=5)rect(c,0,y,w,5,blend(night?'#47576d':'#9ccece',night?'#da9d83':'#f0d2a3',y/line));
-  disk(c,w*.75,line*.43,Math.max(7,Math.round(line*.105)),night?'#f4c68d':'#ffe2a9');
+function sky(c,w,h,horizon,scroll,night,solar) {
+  const line=Math.ceil(h*horizon),n=solar?.night??Number(night),warm=solar?.dusk??0;
+  const top=blend('#8dbcc8','#243454',n),rim=blend(blend('#e4dfbc','#e8ad93',warm),'#657389',n);
+  const grad=c.createLinearGradient(0,0,0,line);grad.addColorStop(0,top);grad.addColorStop(1,rim);
+  c.fillStyle=grad;c.fillRect(0,0,w,line);
+  if(solar&&!solar.overcast&&solar.altitude>-.5){
+   const x=w*(.50+.33*solar.east),y=line*(.98-.88*Math.max(0,solar.up));const r=Math.max(4,line*.057);
+   const halo=c.createRadialGradient(x,y,0,x,y,r*4);halo.addColorStop(0,'rgba(255,223,158,.64)');halo.addColorStop(1,'rgba(255,219,158,0)');c.fillStyle=halo;c.fillRect(x-r*4,y-r*4,r*8,r*8);
+   disk(c,x,y,r,'#fff1c2');
+  }else if(n>.65&&!(solar?.overcast)){
+   const x=w*(.50-(solar?.east??-.65)*.28),y=line*(.91-Math.max(0,-(solar?.up??-.75))*.69);
+   disk(c,x,y,Math.max(3,line*.043),'#e9e5d2');
+   for(let j=0;j<15;j++)rect(c,noise(j+4)*w,noise(j+42)*line*.56,1,1,'rgba(239,235,209,'+(n*.65)+')');
+  }else if(!solar)disk(c,w*.75,line*.43,Math.max(7,Math.round(line*.105)),'#ffe2a9');
   for(let i=-1;i<w/50+2;i++){
     const xx=i*53-mod(scroll*.035,53), yy=line*(.19+noise(i+13)*.25);
     rect(c,xx,yy,20+i%5,2,night?'#bc938b':'#e7d7b6');rect(c,xx+5,yy-2,8,2,night?'#b08c87':'#dfd5b9');
@@ -285,8 +295,8 @@ function road(c,w,h,s,t,canvas,practice,clearY) {
   const progress=clamp(s.progress??0,0,1), lane=clamp(s.lane??s.steer??0,-1,1);
   const scroll=progress*16;
   const skyline=h*.34, bottom=Math.min(h*.99,clearY);
-  const sun=daylight(s.minute??720);
-  sky(c,w,h,.36,scroll*45,sun.night>.5);
+  const sun=daylight(s.minute??720,s.weather);
+  sky(c,w,h,.36,scroll*45,sun.night>.5,sun);
   const bend=Number.isFinite(s.sceneInfo?.curve)?clamp(s.sceneInfo.curve,-1,1):Math.sin(progress*Math.PI*3+.27)*.72;
   const roadY=z=>skyline+(bottom-skyline)*z*z;
   const half=z=>w*(.035+.47*z*z);
@@ -414,9 +424,9 @@ function road(c,w,h,s,t,canvas,practice,clearY) {
   } else {
     rearScooter(c,controlX,Math.min(h*.90,clearY),clamp(h/179,.78,1.84),s,t,practice);
   }
-  if(sun.dusk>.04)rect(c,0,0,w,h,'rgba(231,153,101,'+sun.dusk*.14+')');
+  atmosphere(c,0,skyline,w,h-skyline,sun,.64);
   if(sun.night>.04){
-    rect(c,0,0,w,h,'rgba(41,51,82,'+sun.night*.37+')');
+
     if(s.view==='first')poly(c,[[w*.43,bottom],[w*.57,bottom],[center(.57)+half(.57)*.5,roadY(.57)],[center(.57)-half(.57)*.5,roadY(.57)]],'rgba(251,228,163,.14)');
   }
   if(s.weather==='rain')ambience(c,w,h,t,true,sun.night>.5);
@@ -527,7 +537,7 @@ export function drawScene(canvas,state={},time=0) {
       rect(c,px+12,g-8,10,5,'#ac977c');disk(c,px+13,g,2,'#52645a');disk(c,px+22,g,2,'#52645a');
     }
   }
-  else if(screen==='event'&&encounterPlate(id))drawEncounter(env,id);
+  else if(screen==='event'&&encounterPlate(id)){drawEncounter(env,id);atmosphere(c,0,0,w,h,daylight(state.minute??720,state.weather),.46);}
   else if(state.view==='first')road(c,w,h,state,t,canvas,false,safeGround);
   else street(c,w,h,state,t,canvas,scroll,safeGround);
 }

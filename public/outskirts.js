@@ -109,8 +109,10 @@ export function drawOutskirts(c,left,top,w,h,sky) {
     if(rocks)rocks.forEach((pts,i)=>polygon(c,pts,rockColor[i]));
     for(const {point:[px,py],scale,kind,depth} of cell.grove){
       if(rocks&&depth<1.14)continue;
-      const reach=scale*23*sky.dx;
-      polygon(c,[[px-4,py],[px+4,py+1],[px+reach+6,py+7],[px+reach-5,py+6]],'rgba(49,72,65,.19)');
+      if(sky.direct>.02){
+        const dx=scale*19*sky.dx,dy=scale*19*sky.dy;
+        polygon(c,[[px-3,py],[px+3,py+1],[px+dx+5,py+dy+2],[px+dx-5,py+dy]],'rgba(49,72,65,'+sky.direct*.21+')');
+      }
       c.drawImage(treeArt(kind),Math.round(px-19*scale),Math.round(py-51*scale),Math.round(38*scale),Math.round(54*scale));
     }
   }

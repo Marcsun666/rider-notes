@@ -38,7 +38,7 @@ const reference = Object.freeze(referenceLine());
 const noMarkers = Object.freeze([]);
 const emptyKeys = Object.freeze({});
 
-export function createRide({ district = "shop", race = false, view = "third", onUpdate, onArrive, onCancel } = {}) {
+export function createRide({ district = "shop", race = false, view = "third", saved, onUpdate, onArrive, onCancel } = {}) {
   const practice = Boolean(race);
   const fullSpeedSeconds = practice ? 42 : 20;
   let progress = 0, speed = 0, lane = 0, steer = 0, seconds = 0, penalties = 0, successes = 0;
@@ -48,6 +48,11 @@ export function createRide({ district = "shop", race = false, view = "third", on
   const trace = practice ? [Object.freeze({ progress: 0, lane: 0 })] : [];
   let lastMark = null, parkingAccuracy = null;
   let terminalNotified = false;
+  if (saved && ["riding","parking"].includes(saved.phase) && Number.isFinite(saved.progress)) {
+    ({progress,speed,lane,steer,seconds,penalties,successes,phase,feedback,cursor,nextSample,brakingInBay,lastMark,parkingAccuracy}=saved);
+    if(Array.isArray(saved.trace)) trace.splice(0,trace.length,...saved.trace);
+  }
+  const snapshot=()=>({progress,speed,lane,steer,seconds,penalties,successes,phase,feedback,cursor,nextSample,brakingInBay,lastMark,parkingAccuracy,trace:trace.slice()});
 
   function getState() {
     const current = {
@@ -194,5 +199,5 @@ export function createRide({ district = "shop", race = false, view = "third", on
     return notify();
   }
 
-  return { tick, getState, step, cancel, setView };
+  return { tick, getState, snapshot, step, cancel, setView };
 }

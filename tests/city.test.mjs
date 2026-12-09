@@ -64,7 +64,7 @@ test('orthogonal lights never give conflicting greens, rain changes dispatch/inc
   if(!a.green)assert.equal(signal(id,'w',m+a.wait).green,true);
  }
  assert.equal(crossingIncident(false,()=>.18),false);assert.equal(crossingIncident(true,()=>.18),true);
- const s=fresh('orange');s.weatherSeed=0;while(weatherAt(s)!=='rain')s.weatherSeed++;
+ const s=fresh('orange','career');s.weatherSeed=0;while(weatherAt(s)!=='rain')s.weatherSeed++;
  const o=offerAt(s);assert.equal(o.travel,Math.ceil((o.leg1+o.leg2)/rideMetresPerSecond('rain')*MINUTES_PER_SECOND)+o.signalMinutes);
  spend(s,106);assert.ok(needs(s).fatigue>=21);spend(s,230);assert.equal(needs(s).meal,0);
  s.lastMeal=s.minute;assert.equal(needs(s).meal,100);assert.ok(needs(s).fatigue>30);

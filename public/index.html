@@ -3,15 +3,18 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#293e42"><meta name="description" content="骑上电动车，在苏河两岸跑一班外卖。取材于《人物》特稿《外卖骑手，困在系统里》。">
-<title>骑手手记 · Beta 3</title><link rel="icon" href="/icon.svg"><link rel="preload" href="/type/fusion-12.woff2" as="font" type="font/woff2" crossorigin>
+<title>骑手手记 · Release 1.0</title><link rel="icon" href="/icon.svg"><link rel="preload" href="/type/fusion-12.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/event.css" id="rider-event-styles"><link rel="stylesheet" href="/style.css"><script type="module" src="/game.js"></script>
 </head><body>
 <main id="world" data-screen="title">
 <canvas id="street" aria-label="苏河两岸的俯瞰街区" hidden></canvas><canvas id="scene" aria-label="当前地点"></canvas>
 <div id="shade"></div>
-<section id="intro"><h1>骑手<br>手记<span>。</span></h1><p>在苏河两岸，跑一班外卖。</p><div id="start-row"><button id="start" class="start">开始游戏　→</button><button id="origin" class="link-button">取材说明</button></div></section>
+<section id="intro"><h1>骑手<br>手记<span>。</span></h1><p>在苏河两岸，跑一班外卖。</p><div id="start-row"><button id="start" class="start">开始游戏　→</button><button id="title-saves" class="link-button">本地存档</button><button id="origin" class="link-button">取材说明</button></div></section>
 <div id="station-zones" hidden></div><aside id="station-pop" class="glass" role="status" hidden></aside>
-<header id="heading" hidden><div class="location glass"><span class="street-symbol" aria-hidden="true">⌖</span><h1 id="location"></h1></div><div id="instruments" class="glass"><span>余额 <b id="amount"></b></span><span>时间 <b id="clock"></b></span><span>评分 <b id="score"></b></span><span>送达前 <b id="due"></b></span></div></header>
+<header id="heading" hidden><section id="vitals" class="hud-glass" aria-label="骑手状态" hidden>
+<label>饥饿 <progress id="hunger-bar" max="100" value="0"></progress><output id="hunger-value">0%</output></label>
+<label>疲惫 <progress id="fatigue-bar" max="100" value="0"></progress><output id="fatigue-value">0%</output></label></section>
+<div class="location glass hud-glass"><span class="street-symbol" aria-hidden="true">⌖</span><h1 id="location"></h1></div><div id="instruments" class="glass hud-glass"><span>余额 <b id="amount"></b></span><span>时间 <b id="clock"></b></span><span>评分 <b id="score"></b></span><span>送达前 <b id="due"></b></span></div></header>
 <button id="phone-toggle" class="glass device-key" aria-controls="phone" aria-expanded="false" hidden>手机</button>
 <div id="junction-light" class="glass" role="img" hidden><b aria-hidden="true"></b><i></i><i></i><i></i></div>
 <aside id="phone" aria-label="骑手手机" hidden><div class="phone-screen"><div class="statusbar"><time id="phone-clock"></time><i aria-hidden="true"></i><span aria-hidden="true">▮▮ ▰</span></div><header class="phone-head"><button id="phone-home" aria-label="手机主屏">‹</button><strong id="phone-title">骑手手机</strong><button id="phone-close" aria-label="收起手机">×</button></header><div id="phone-content"></div><button id="phone-bar" aria-label="返回手机主屏"></button></div></aside>
@@ -22,5 +25,6 @@
 <p id="toast" class="glass" role="status" hidden></p>
 </main>
 <dialog id="modal" aria-labelledby="modal-title"><article class="paper"><button id="sheet-pause" hidden type="button" aria-haspopup="dialog" aria-controls="pause-menu">暂停</button><button id="close" class="close" aria-label="关闭">×</button><div id="modal-content"></div></article></dialog>
-<dialog id="pause-menu" aria-labelledby="pause-title"><article class="paper"><h2 id="pause-title">游戏已暂停</h2><button id="resume-game" type="button" class="action primary" autofocus>继续游戏</button></article></dialog>
+<dialog id="pause-menu" aria-labelledby="pause-title"><article class="paper"><h2 id="pause-title">游戏已暂停</h2><button id="resume-game" type="button" class="action primary" autofocus>继续游戏</button><button id="pause-saves" type="button" class="action">管理存档</button><button id="exit-game" type="button" class="action">退出到模式选择</button></article></dialog>
+<dialog id="ending" aria-labelledby="ending-title"></dialog>
 <noscript>请开启 JavaScript 进入游戏。</noscript></body></html>

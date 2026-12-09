@@ -1,5 +1,6 @@
 import {BRIDGES,COLS,RIVER,vertex} from './city.js';
 import {iso} from './parcels.js';
+import {glow} from './illumination.js';
 
 const halfWidth=.135;
 
@@ -51,7 +52,7 @@ function rail(c,span,side,night){
  }
  if(night>.05){
   c.fillStyle='rgba(255,225,175,'+night+')';
-  for(let i=1;i<16;i+=2){const [x,y]=P(side,i/16,9);c.fillRect(x-1.5,y-1.5,3,3);}
+  for(let i=1;i<16;i+=2){const [x,y]=P(side,i/16,9);glow(c,x,y,10,night*.82);c.fillRect(x-1.5,y-1.5,3,3);}
  }
 }
 export function drawBridgeDeck(c,span){

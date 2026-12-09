@@ -26,6 +26,7 @@ export function tickStreet(s,seconds,working){
 }
 export function crossingIncident(rain,random=Math.random){return random()<(rain?.23:.12);}
 export function needs(s){
+ if(s.playMode==='sandbox')return {meal:100,energy:100,fatigue:0};
  const meal=Math.max(0,Math.floor(100-(s.minute-s.lastMeal)*100/330));
  const energy=Math.max(0,Math.floor(100-s.strain*100/490));
  return {meal:Math.min(100,meal),energy:Math.min(100,energy),fatigue:100-Math.min(100,energy)};
@@ -33,6 +34,7 @@ export function needs(s){
 export function spend(s,minutes,work=true){
  if(!Number.isFinite(minutes)||minutes<=0)return;
  const elapsed=Math.max(0,Math.min(minutes,CLOSE-s.minute));
- if(work)s.strain+=elapsed*(weatherAt(s)==='rain'?1.13:1);
+ if(s.playMode==='career'&&work)s.strain+=elapsed*(weatherAt(s)==='rain'?1.13:1);
  s.minute+=elapsed;
+ if(s.playMode==='sandbox'){s.strain=0;s.lastMeal=s.minute;}
 }

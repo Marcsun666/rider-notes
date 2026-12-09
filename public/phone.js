@@ -182,11 +182,12 @@ export function createPhone(read,cmd){
  function journal(){
   const state=s(),area=el('div'),status=say('');status.className='rider-condition';updateCondition(status,state);
   area.append(el('h3','','第 '+state.day+' 天'),status,act('收工结账',()=>cmd.endShift()));
-  if(state.playMode==='career'&&state.flags.goalReached)area.append(act('翻开六十元手记',cmd.goalReflection));
+  if(state.playMode==='career'&&state.flags.goalReached)area.append(act('翻开 '+state.goal+' 元手记',cmd.goalReflection));
   for(const l of state.diary.slice(-40).reverse())area.append(say(l.at+'　'+l.text));return area;
  }
  function updateCondition(element,state){
-  const n=needs(state),text=(weatherAt(state)==='rain'?'雨天':'晴天')+'　疲惫 '+n.fatigue+' / 100　饱腹 '+n.meal+' / 100';
+  const n=needs(state),weather=weatherAt(state)==='rain'?'雨天':'晴天';
+  const text=state.playMode==='career'?weather+'　饥饿 '+(100-n.meal)+' / 100　疲惫 '+n.fatigue+' / 100':weather+'　沙盒模式';
   if(element.textContent!==text)element.textContent=text;
  }
  function attribution(){

@@ -36,9 +36,13 @@ export function settleDuel(s,result){
  if(prize)s.receipts.push({day:s.day,fee:prize,note:'双骑计时 · 场地赛头名奖金'});
  return prize;
 }
-export function createDuel({rain=false,onArrive}={}){
+export function createDuel({rain=false,saved,onArrive}={}){
  const player=bike(-.50),peer=bike(.5),grip=rain?2.35:3.5,top=6.94;
  let elapsed=-3,remainder=0,ended=false;
+ if(saved?.player&&saved.peer&&Number.isFinite(saved.elapsed)){
+  Object.assign(player,saved.player);Object.assign(peer,saved.peer);elapsed=saved.elapsed;remainder=saved.remainder||0;
+ }
+ const snapshot=()=>({player:{...player},peer:{...peer},elapsed,remainder});
  function travel(b,dt,gas,brake,turn,left,right){
   if(b.finished!==null)return;
   b.steer+=(turn-b.steer)*(1-Math.exp(-dt*5));
@@ -68,7 +72,7 @@ export function createDuel({rain=false,onArrive}={}){
    peerDone:peer.finished!==null,result:player.finished===null?null:(peer.finished===null||player.finished<=peer.finished?'先到':'后到'),
    sceneInfo:{curve:bendAt(player.m+9)*14,obstacles:[{type:'finish',progress:1,lane:0}]}};
  }
- return {getState:state,cancel(){ended=true;},tick(dt,keys={}){
+ return {getState:state,snapshot,cancel(){ended=true;},tick(dt,keys={}){
   if(ended||!(dt>0&&dt<=1))return state();
   controls=keys;remainder+=dt;
   while(remainder+1e-10>=step&&!ended){

@@ -5,8 +5,34 @@ import {handoffs} from './handoffs.js';
 import {newStationLife} from './station-life.js';
 import {OPEN,CLOSE,DAY_MINUTES,NEXT_OPEN,weatherSeed,workingHours} from './calendar.js';
 export const STORE='rider-notes.beta2';
-export function fresh(theme='yellow'){
- return {version:3,theme,weatherSeed:weatherSeed(),lastMeal:OPEN,strain:0,crossing:null,job:theme==='red'?'全职':'众包',minute:OPEN,trafficMinute:OPEN,day:1,p:parked(stationId(theme)),scoreBase:5,initialCash:0,initialCount:0,
+export const goals=[60,90,120];
+export const saveSlots=[{mode:'sandbox',goal:60},...goals.map(goal=>({mode:'career',goal}))];
+export const saveKey=(mode,goal=60)=>mode==='career'?STORE+'.career'+(goal===60?'':'.'+goal):STORE;
+export function lastSlot(storage){
+ const [mode,value]=String(storage?.getItem(STORE+'.last-mode')||'sandbox').split(':');
+ return {mode:mode==='career'?'career':'sandbox',goal:goals.includes(Number(value))?Number(value):60};
+}
+export function latestSave(storage){
+ if(!storage)return null;
+ const recent=lastSlot(storage),current=readSave(storage,recent.mode,recent.goal);
+ if(current)return current;
+ for(const {mode,goal} of saveSlots){const next=readSave(storage,mode,goal);if(next)return next;}
+ return null;
+}
+export function deleteSave(storage,mode,goal=60){
+ if(!saveSlots.some(s=>s.mode===mode&&s.goal===goal))return false;
+ const key=saveKey(mode,goal),recent=lastSlot(storage);
+ if(mode==='sandbox')storage.removeItem('rider-notes.beta1');
+ storage.removeItem(key);
+ if(key===saveKey(recent.mode,recent.goal)){
+  const next=latestSave(storage);
+  if(next)storage.setItem(STORE+'.last-mode',next.playMode==='career'?'career:'+next.goal:'sandbox');
+  else storage.removeItem(STORE+'.last-mode');
+ }
+ return true;
+}
+export function fresh(theme='yellow',playMode='sandbox',goal=60){
+ return {version:3,theme,playMode,goal:goals.includes(goal)?goal:60,weatherSeed:weatherSeed(),lastMeal:OPEN,strain:0,crossing:null,job:theme==='red'?'全职':'众包',minute:OPEN,trafficMinute:OPEN,day:1,p:parked(stationId(theme)),scoreBase:5,initialCash:0,initialCount:0,
  serial:0,orders:[],offer:null,activeId:null,waypoint:null,receipts:[],diary:[],visited:[],flags:{},mealBox:'home',shiftIndex:0,shiftStart:0,mode:'city',encounter:null,side:null,
  lottery:Math.floor(Math.random()*1024),step:0,holdAt:null,best:null,life:newStationLife()};
 }
@@ -38,7 +64,7 @@ export function closeDay(s){
  if(s.mode==='end')return [];
  const handedOver=s.orders.map(o=>o.id);
  s.mode='end';s.orders=[];s.offer=null;s.activeId=null;s.waypoint=null;s.encounter=null;s.side=null;
- s.crossing=null;s.passKey=null;s.holdAt=null;s.life.roadEvent=null;
+ s.crossing=null;s.passKey=null;s.holdAt=null;s.raceSave=null;s.check=null;s.life.roadEvent=null;
  s.p=parked(stationId(s.theme));
  return handedOver;
 }
@@ -48,7 +74,7 @@ export function startDay(s,days=1){
  if(s.flags.nextJob){s.theme=s.flags.nextStation||s.theme;s.job=s.flags.nextJob;}
  delete s.flags.nextJob;delete s.flags.nextStation;
  s.p=parked(stationId(s.theme));s.shiftIndex=s.receipts.length;s.shiftStart=s.diary.length;
- s.crossing=null;s.holdAt=null;s.passKey=null;s.flags.justLeft=null;s.life.roadEvent=null;
+ s.crossing=null;s.holdAt=null;s.passKey=null;s.street='';s.flags.justLeft=null;s.life.roadEvent=null;
  if(days>1)s.flags.tookBreak=true;
  s.mode='city';
 }
@@ -83,21 +109,25 @@ function migrate(v){
  s.mode=v.mode==='journal'?'end':'city';restoreClock(s,v);s.trafficMinute=s.minute;
  s.activeId=s.orders[0]?.id??null;s.diary.push({at:'',text:'换了新地图，旧手记、已挣的钱和在途单都带了过来。'});return s;
 }
-export function readSave(storage,mode="sandbox"){
+export function readSave(storage,mode='sandbox',goal=60){
  try{
-  const saved=JSON.parse(storage.getItem(mode==="career"?STORE+".career":STORE));
+  const saved=JSON.parse(storage.getItem(saveKey(mode,goal)));
   if([2,3].includes(saved?.version)&&themes[saved.theme]&&nodes.includes(saved.p?.at)&&Array.isArray(saved.orders)&&Array.isArray(saved.receipts)){
    const s={...fresh(saved.theme),...saved,version:3};
    restoreClock(s,saved);
    s.life={...newStationLife(),...saved.life};
    s.playMode=mode==='career'?'career':'sandbox';
+   s.goal=goal;
+   if(s.playMode==='sandbox'){s.lastMeal=s.minute;s.strain=0;}
    s.trafficMinute=Number.isFinite(saved.trafficMinute)?saved.trafficMinute:s.minute;
    if(s.crossing&&(s.p.to!==null||!['w','a','s','d'].includes(s.crossing.key)||neighbor(s.p.at,s.crossing.key)==null))s.crossing=null;
    s.passKey=null;
    if(s.p.to!==null&&!nodes.includes(s.p.to))s.p=parked(s.p.at);
    s.orders=s.orders.filter(o=>byNode.has(o.from)&&byNode.has(o.to)&&handoffs[o.door]);
    if(s.encounter&&!s.orders.some(o=>o.id===s.encounter.id)){s.encounter=null;s.mode='city';}
-   if(s.mode==='race')s.mode='city';return s;
+   if(s.mode==='race'&&!['practice','duel'].includes(s.raceSave?.kind))s.mode='city';
+   if(s.mode==='check'&&(!['photo','officer'].includes(s.check?.kind)||(s.check.kind==='photo'&&!Number.isFinite(s.check.until)))){s.mode='city';s.check=null;}
+   return s;
   }
   return mode==='career'?null:migrate(JSON.parse(storage.getItem('rider-notes.beta1')));
  }catch{return null;}

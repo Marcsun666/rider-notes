@@ -33,7 +33,7 @@ test('a counter order already on the shelf is ready and an accepted order keeps 
 });
 
 test('packed noodles enter the bag and ledger once; only eating restores satiety',()=>{
- const s=fresh();spend(s,100);assert.ok(!mealOptions(s,true).some(v=>v.id==='table'));
+ const s=fresh('yellow','career');spend(s,100);assert.ok(!mealOptions(s,true).some(v=>v.id==='table'));
  assert.equal(takeBreak(s,'table',true),null);
  s.initialCash=15;const before=s.lastMeal,t0=s.minute;
  assert.ok(takeBreak(s,'pack',true));assert.equal(cash(s),7);assert.equal(s.lastMeal,before);
@@ -56,7 +56,7 @@ test('traffic completes continuous laps, waits for a permissive phase and surviv
  }
 });
 
-test('sandbox, career, and the demonstration use independent progress',()=>{
+test('sandbox and the legacy 60-yuan career use independent progress',()=>{
  const sand=fresh(),career=fresh('red');sand.initialCash=12;career.initialCash=29;
  const map=new Map([[STORE,JSON.stringify(sand)],[STORE+'.career',JSON.stringify(career)]]),storage={getItem:k=>map.get(k)};
  assert.equal(cash(readSave(storage)),12);assert.equal(cash(readSave(storage,'career')),29);

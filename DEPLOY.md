@@ -1,6 +1,6 @@
-# 骑手手记 Beta 3 部署
+# 骑手手记 Release 1.0 部署
 
-版本为 `3.0.0-beta.1`，Cloudflare Worker 名为 `rider-notes-beta`。[游戏](https://ridernotes.pages.dev/) · [线上版本状态](https://ridernotes.pages.dev/api/status)
+版本为 `1.0.0`，Cloudflare Worker 名为 `rider-notes-beta`。[游戏](https://ridernotes.pages.dev/) · [线上版本状态](https://ridernotes.pages.dev/api/status)
 
 ## 运行和发布
 
@@ -16,7 +16,7 @@ npm run dev -- --var OPENAI_MODEL:local
 
 ```sh
 npx wrangler deploy --dry-run
-npx wrangler deploy --keep-vars --message "骑手手记 Beta 3"
+npx wrangler deploy --keep-vars --message "骑手手记 Release 1.0"
 ```
 
 为短网址另部署同一份 public 资源。Pages 项目名为 ridernotes；其 /api 路由通过 GAME 服务绑定转给已上线的主 Worker。两个网址共用模型密钥与全站配额，浏览器存档和访客 Cookie 各按网址保存。发布新版本时依次更新这两处。
@@ -53,8 +53,8 @@ npx wrangler pages deploy --cwd short-site --branch main
 
 ## 验收
 
-公开域名的首页应显示「骑手手记」，状态接口应显示 3.0.0-beta.1。桌面键盘和手机触屏各做一次从派单、取餐到交付、钱包、收工的流程。用「怎么交接？」验证无模型收费的备注核对。检查当面交付时手机只读、门外放餐能发消息、订单结束后只能查看。课堂演示入口为 /?demo=two-orders，取材页为 /sources.html。
+公开域名的首页应显示「骑手手记」，状态接口应显示 1.0.0。桌面键盘和手机触屏各做一次从派单、取餐到交付、钱包、收工的流程。用「怎么交接？」验证无模型收费的备注核对。检查当面交付时手机只读、门外放餐能发消息、订单结束后只能查看。旧演示链接应打开模式选择。检查任务三档、暂停退出、微笑行动成功及超时扣款。取材页为 /sources.html。
 
 过桥验收覆盖三座桥的南北两个方向。开着地图、接单窗口和红灯提示分别停车观察，车流应继续移动。待绿灯后再起步，已在后台的标签页不补算离开期间的路程。
 
-Beta 3 还要观察 22:00 交班、过夜开工、旧夜班的订单期限，以及手机与桌面的配乐开关。抽查城外四边和东西两个河口，山林应在道路外，云雨与街景共用光照。
+还应观察 22:00 交班、过夜开工、旧夜班的订单期限，以及手机与桌面的配乐开关。抽查城外四边和东西两个河口，山林应在道路外，云雨与街景共用光照。

@@ -1,4 +1,4 @@
-import {daylight} from './daylight.js';
+import {daylight,atmosphere} from './daylight.js';
 import {sites} from './city.js';
 const textures=new Map();
 function texture(name){
@@ -23,14 +23,14 @@ export function paintHandoff(canvas,info,t){
  const mobile=rect.width/rect.height<.93,W=mobile?266:Math.max(440,Math.min(610,Math.round(rect.width/2))),H=Math.round(W*rect.height/rect.width);
  if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H;}const c=canvas.getContext('2d');c.imageSmoothingEnabled=false;
  if(!im.complete||!im.naturalWidth){c.fillStyle='#777965';c.fillRect(0,0,W,H);return;}
- const sky=daylight(minute),rain=weather==='rain',scale=mobile?Math.max(W/(im.width*.68),H*.76/im.height):Math.max(W/im.width,H/im.height);
+ const sky=daylight(minute,weather),rain=weather==='rain',scale=mobile?Math.max(W/(im.width*.68),H*.76/im.height):Math.max(W/im.width,H/im.height);
  const iw=Math.round(im.width*scale),ih=Math.round(im.height*scale),ox=Math.round((W-iw)*(mobile?.52:.50)),oy=mobile?Math.round((H-ih)*.54):Math.round((H-ih)*.42);
  const X=v=>Math.round(ox+iw*v),Y=v=>Math.round(oy+ih*v);
  if(oy>0)c.drawImage(im,0,0,im.width,2,ox,0,iw,oy+1);
  c.drawImage(im,ox,oy,iw,ih);
  if(oy+ih<H)c.drawImage(im,0,im.height-3,im.width,3,ox,oy+ih,iw,H-oy-ih);
- const insideLight=shop?.43:.34,bob=Math.sin(t*2.15);
- function shadow(x,y,ww){c.fillStyle='rgba(32,37,40,.29)';c.beginPath();c.ellipse(x+ww*.24,y,ww,Math.max(2,ww*.16),.08,0,Math.PI*2);c.fill();}
+ const bob=Math.sin(t*2.15);
+ function shadow(x,y,ww){c.fillStyle='rgba(32,37,40,.29)';c.beginPath();c.ellipse(x+ww*(.17+sky.dx*.22*sky.direct),y,ww*(1+.14*sky.dusk),Math.max(2,ww*.16),.08,0,Math.PI*2);c.fill();}
  function actor(id,center,feet,height,clipBottom){
   const a=texture('actor-'+id+'.png');if(!a.complete||!a.naturalWidth)return;
   const heightPx=Math.round(height),width=Math.round(height*a.width/a.height),xx=Math.round(center-width*.5),yy=Math.round(feet-height+bob*.45);
@@ -70,9 +70,14 @@ export function paintHandoff(canvas,info,t){
   c.fillStyle='#98a891';c.fillRect(x-r*.27,y-r*1.64,r*.56,2);c.fillRect(x-r*.48,y-r*.84,2,r*.43);
  }
  // The same light wash crosses characters, parcels and scenery after compositing.
- const shade=c.createLinearGradient(0,0,W,H);shade.addColorStop(0,'rgba(223,178,122,'+(.055+.085*sky.dusk)+')');
- shade.addColorStop(1,'rgba(39,51,68,'+(.06+sky.night*insideLight+(rain?.12:0))+')');c.fillStyle=shade;c.fillRect(0,0,W,H);
- if(sky.night>.05){c.fillStyle='rgba(27,38,61,'+sky.night*(shop?.25:.18)+')';c.fillRect(0,0,W,H);const lamp=c.createRadialGradient(X(shop?.59:.65),Y(.30),1,X(shop?.59:.65),Y(.30),ih*.43);lamp.addColorStop(0,'rgba(255,208,129,'+(.23*sky.night)+')');lamp.addColorStop(1,'rgba(255,203,124,0)');c.fillStyle=lamp;c.fillRect(0,0,W,H);}
+ atmosphere(c,0,0,W,H,sky,shop?.55:.61);
+ if(sky.dusk>.02){
+  const litSide=sky.morning?0:W;
+  const glow=c.createRadialGradient(litSide,Y(.48),0,litSide,Y(.48),iw*.73);
+  glow.addColorStop(0,'rgba(255,207,142,'+(.17*sky.dusk)+')');glow.addColorStop(1,'rgba(255,210,145,0)');
+  c.fillStyle=glow;c.fillRect(0,0,W,H);
+ }
+ if(sky.night>.05){const lamp=c.createRadialGradient(X(shop?.59:.65),Y(.30),1,X(shop?.59:.65),Y(.30),ih*.43);lamp.addColorStop(0,'rgba(255,208,129,'+(.23*sky.night)+')');lamp.addColorStop(1,'rgba(255,203,124,0)');c.fillStyle=lamp;c.fillRect(0,0,W,H);}
  if(rain){
   if(shop){c.strokeStyle='#c5d8db8a';c.lineWidth=1;for(let i=0;i<23;i++){const x=(i*47+t*12)%W,y=(i*29+t*110)%(H*.86);if(x>W*.13&&x<W*.92&&y<H*.68)continue;c.beginPath();c.moveTo(x,y);c.lineTo(x-1,y+5);c.stroke();}}
   const floor=c.createLinearGradient(0,Y(.83),0,Y(.99));floor.addColorStop(0,'#a4c2bc35');floor.addColorStop(1,'#89acae00');c.fillStyle=floor;c.fillRect(X(.37),Y(.83),iw*.18,ih*.16);
