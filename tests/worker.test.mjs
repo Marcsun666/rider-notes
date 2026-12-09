@@ -21,7 +21,7 @@ const never = () => assert.fail("不应调用外部模型");
 test("status only exposes the three public fields and reflects valid configuration", async () => {
   for (const [env, configured] of [[{}, false], [online(), true], [online({ OPENAI_MODEL: "other" }), false]]) {
     const r = await handleRequest(new Request(host + "/api/status"), env, never);
-    assert.deepEqual(await r.json(), { provider: "openai", configured, version: "2.1.0-beta.2" });
+    assert.deepEqual(await r.json(), { provider: "openai", configured, version: "3.0.0-beta.1" });
     assert.equal(r.headers.get("Cache-Control"), "no-store");
   }
 });

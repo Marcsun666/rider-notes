@@ -17,7 +17,7 @@ export function vertex(x,y){
  return {x:x+rowOffset+.13*Math.sin(x*.68+y*.43),y:landY(y)+bend+.17*Math.sin(y*.65+x*.35)};
 }
 export function bank(x,south){
- const j=Math.max(0,Math.min(COLS-2,Math.floor(x))),f=x-j;
+ const j=Math.floor(x),f=x-j;
  const row=RIVER+(south?1:0),a=vertex(j,row),b=vertex(j+1,row);
  return {x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f+(south?-.17:.17)};
 }
@@ -51,7 +51,8 @@ const outlying=[
  [23,2,'东浦中学','office'],[25,4,'银杏诊疗楼','hospital'],[26,6,'海关系船处','office'],[26,9,'潮生里','estate'],[24,11,'造船工会楼','office'],
  [21,10,'钟楼大厦','office'],[19,13,'合欢苑','estate'],[17,12,'金桂护理楼','hospital'],[14,14,'枫杨里','estate'],[12,16,'春申公寓','estate'],
  [8,17,'南郊影棚','office'],[20,16,'云杉公寓','estate'],[24,15,'浦江音乐厅','office'],[26,16,'观潮台','street'],[22,8,'轮船修理所','garage'],
- [6,3,'学徒修车行','garage'],[3,12,'柳岸公园','street'],[20,5,'顾家菜场','street'],[15,16,'新南巷','home'],[23,13,'银杏球场','street']
+ [6,3,'学徒修车行','garage'],[3,12,'柳岸公园','street'],[20,5,'顾家菜场','street'],[15,16,'新南巷','home'],[23,13,'银杏球场','street'],
+ [10,5,'世外中学','school']
 ];
 export const sites = [...oldTown,...outlying].map(([x,y,name,kind])=>({id:idAt(x,y),x,y,name,kind}));
 export const byNode = new Map(sites.map(p=>[p.id,p]));
@@ -66,6 +67,7 @@ export function neighbor(id,key){
  return idAt(nx,ny);
 }
 export function direction(a,b){const A=node(a),B=node(b);return B.x>A.x?'d':B.x<A.x?'a':B.y>A.y?'s':'w';}
+export function intersection(id){return Object.keys(DIR).filter(k=>neighbor(id,k)!==null).length>=3;}
 export function roadName(a,b){
  const A=node(a), B=node(b);
  if(isTunnel(a,b))return '桂渡慢行隧道';
@@ -120,7 +122,7 @@ export function move(p,k,distance){
  return {distance:step,arrived:false};
 }
 const pick=(items,rng)=>items[Math.min(items.length-1,Math.floor(rng()*items.length))];
-export const PACE=190, SEC_PER_MIN=4;
+export const PACE=45;
 export function dispatch(position,minute,serial,rng=Math.random,other=[]){
  const excluded=new Set(other.map(o=>o.from));
  const shops=sites.filter(p=>p.kind==='shop'&&!excluded.has(p.id)).map(p=>({p,m:navigation(position,p.id).meters})).sort((a,b)=>a.m-b.m);
@@ -129,8 +131,11 @@ export function dispatch(position,minute,serial,rng=Math.random,other=[]){
  const nearby=possible.filter(p=>{const m=route(from.id,p.id).meters;return m>=350&&m<=(serial===1?1450:2250);});
  const to=pick(nearby.length?nearby:possible,rng), leg1=Math.ceil(navigation(position,from.id).meters), leg2=route(from.id,to.id).meters;
  const prep=3+Math.floor(rng()*4), handoff=to.kind==='hospital'?5:to.kind==='estate'?3:2, buffer=2+Math.floor(rng()*4);
- const travel=Math.ceil((leg1+leg2)/PACE), budget=travel+prep+handoff+buffer;
- return {id:serial,from:from.id,to:to.id,picked:false,fee:Math.round(38+leg2*.0025*10)/10,prep,handoff,buffer,travel,leg1,leg2,budget,offeredAt:minute,due:Math.ceil(minute)+budget,waited:0};
+ const approach=navigation(position,from.id).path,delivery=route(from.id,to.id).path;
+ const junctions=[...approach.slice(position.to===null?0:1,-1),...delivery.slice(0,-1)].filter(intersection).length;
+ const signalMinutes=junctions*5;
+ const travel=Math.ceil((leg1+leg2)/PACE)+signalMinutes, budget=travel+prep+handoff+buffer;
+ return {id:serial,from:from.id,to:to.id,picked:false,fee:Math.round(38+leg2*.0025*10)/10,prep,handoff,buffer,travel,signalMinutes,leg1,leg2,budget,offeredAt:minute,due:Math.ceil(minute)+budget,waited:0};
 }
 export const targetOf = o => o.picked?o.to:o.from;
 export const clock = n => {const m=Math.floor(n);return String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');};

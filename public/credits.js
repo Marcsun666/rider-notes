@@ -22,6 +22,8 @@ export const credits=[
 ];
 export const eventCredits=Object.entries(events).map(([id,e])=>[id+' '+e.title,eventEvidence[id]?.locator||e.source,(eventEvidence[id]?.fact||'')+' '+(eventEvidence[id]?.use||e.short),/原创家庭/.test(e.source)?null:'article']);
 export const makers=[
+ ['世外中学','红色立面、浅色窗带和竖排校名参考世外教育集团公布的校园照片。游戏将教学楼画在老仓街与澄江路口。','校园照片与学校介绍','https://www.shwfl.edu.cn/Eng/2736/list.htm'],
+ ['背景音乐','项目组提供《Background Lofis》。游戏保留整段录音，整体降低 9 dB。'],
  ['设计团队',designTeam.map(([name,role])=>name+' · '+role).join('　／　')],
  ['特别鸣谢',specialThanks],
  ['城市与界面','本组编写路网、建筑几何、灯光和动作逻辑。ImageGen 用于生成原创交接背景和人物帧，游戏按地点、光线和交接状态组合画面。交互参考金融时报的新闻游戏，光影构图研究了 ustwo games 的纪念碑谷。','The Uber Game','https://ig.ft.com/uber-game/','Monument Valley','https://www.monumentvalleygame.com/mv1'],

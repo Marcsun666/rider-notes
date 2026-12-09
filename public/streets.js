@@ -5,6 +5,7 @@ import {visibility,lampPool} from './illumination.js';
 import {parcels,onPlot,iso as project,SY} from './parcels.js';
 import {plan,building,clearBuildings} from './buildings.js';
 import {daylight} from './daylight.js';
+import {drawOutskirts} from './outskirts.js';
 import {COLS,ROWS,RIVER,BRIDGES,TUNNEL,isTunnel,vertex,bank,nodes,node,neighbor,position,themes} from './city.js';
 
 function poly(c,points,fill){c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fillStyle=fill;c.fill();}
@@ -56,16 +57,21 @@ export function createStreet(canvas){
   else {const gain=1-Math.exp(-dt*10);camera=camera.map((n,i)=>n+(goal[i]-n)*gain);}
   c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle='#c3c9aa';c.fillRect(0,0,w,h);
   c.scale(zoom,zoom);c.translate(-camera[0],-camera[1]);
+  drawOutskirts(c,camera[0],camera[1],w/zoom,h/zoom,sky);
   const visible=(x,y,margin=175)=>{const [sx,sy]=project(x,y);return sx>camera[0]-margin&&sx<camera[0]+w/zoom+margin&&sy>camera[1]-margin&&sy<camera[1]+h/zoom+margin;};
   const W=(x,y)=>project(x,y);
-  const border=(x,south)=>{const v=bank(x,south);return W(v.x,v.y);}, ends=Array.from({length:COLS+4},(_,i)=>i-2);
+  const border=(x,south)=>{const v=bank(x,south);return W(v.x,v.y);};
+  const reach=Math.ceil((w/zoom+h/zoom)/144)+3,ends=Array.from({length:COLS+reach*2},(_,i)=>i-reach);
   const north=ends.map(x=>border(x,false)),south=ends.map(x=>border(x,true));
   poly(c,[...north,...south.slice().reverse()],'#81b6b5');
   for(let x=-1;x<COLS+1;x++)for(let i=0;i<8;i++){
    const u=x+((time*.035+i*.293)%1),v=bank(u,false),y=v.y+.09+(i*.173)%1.45;if(!visible(v.x,y))continue;
    line(c,[W(v.x,y),W(v.x+.052+(i%3)*.035,y)],i%3?'#a5c9bf':'#73a8ac',1.6);
   }
-  for(const pts of [north,south]){line(c,pts,'#72928c',8);line(c,pts.map(([x,y])=>[x,y-2]),'#e0cbaa',4);}
+  for(const pts of [north,south]){
+   line(c,pts,'#819b83',4);
+   const quay=pts.slice(reach,reach+COLS);line(c,quay,'#72928c',8);line(c,quay.map(([x,y])=>[x,y-2]),'#e0cbaa',4);
+  }
   const boatBank=bank(((time*.055+9)%(COLS+2))-1,false);boat(c,boatBank.x,boatBank.y+.83,time);const ferry=bank((COLS*2.6-time*.075)%COLS,false);boat(c,ferry.x,ferry.y+1.16,time+2);
   const segments=[],junctions=[];
   for(const id of nodes){const A=node(id),u=vertex(A.x,A.y);if(!visible(u.x,u.y,350))continue;

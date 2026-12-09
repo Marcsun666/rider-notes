@@ -69,7 +69,7 @@ export function createPhone(read,cmd){
   activeMap=makeMap();activeMap.classList.add('map-art');area.append(activeMap);
   routeLine=el('p','nav-turn');metersLine=el('p','');area.append(routeLine,metersLine);
   updateMap();
-  if(o&&target===targetOf(o))area.append(disclosure('这单怎样估时',say('骑行 '+o.travel+' 分钟，出餐 '+o.prep+' 分钟，交接 '+o.handoff+' 分钟，余量 '+o.buffer+' 分钟。'),say('取餐 '+distanceLabel(o.leg1)+'，送餐 '+distanceLabel(o.leg2)+'。')));
+  if(o&&target===targetOf(o))area.append(disclosure('这单怎样估时',say('路上 '+o.travel+' 分钟'+(o.signalMinutes?'（含等灯 '+o.signalMinutes+' 分钟）':'')+'，出餐 '+o.prep+' 分钟，交接 '+o.handoff+' 分钟，余量 '+o.buffer+' 分钟。'),say('取餐 '+distanceLabel(o.leg1)+'，送餐 '+distanceLabel(o.leg2)+'。')));
   area.append(act(wide?'看当前路线':'看全城',()=>{wide=!wide;render();}));
   const select=el('select');select.setAttribute('aria-label','要去的地点');
   for(const place of sites){const opt=el('option','',place.name);opt.value=place.id;select.append(opt);}
@@ -180,9 +180,14 @@ export function createPhone(read,cmd){
   return area;
  }
  function journal(){
-  const state=s(),area=el('div');const n=needs(state);area.append(el('h3','','第 '+state.day+' 班'),say((weatherAt(state)==='rain'?'雨天':'晴天')+'　疲惫 '+n.fatigue+' / 100　饱腹 '+n.meal+' / 100'),act('收工结账',()=>cmd.endShift()));
+  const state=s(),area=el('div'),status=say('');status.className='rider-condition';updateCondition(status,state);
+  area.append(el('h3','','第 '+state.day+' 天'),status,act('收工结账',()=>cmd.endShift()));
   if(state.playMode==='career'&&state.flags.goalReached)area.append(act('翻开六十元手记',cmd.goalReflection));
   for(const l of state.diary.slice(-40).reverse())area.append(say(l.at+'　'+l.text));return area;
+ }
+ function updateCondition(element,state){
+  const n=needs(state),text=(weatherAt(state)==='rain'?'雨天':'晴天')+'　疲惫 '+n.fatigue+' / 100　饱腹 '+n.meal+' / 100';
+  if(element.textContent!==text)element.textContent=text;
  }
  function attribution(){
   const area=el('div');area.append(el('h3','','取材与制作'),say('《外卖骑手，困在系统里》　赖祐萱，《人物》，2020 年 9 月 8 日。'),link(...sourceLinks.article));
@@ -207,6 +212,7 @@ export function createPhone(read,cmd){
  }
  function tick(){
   if(!open)return;const state=s();document.querySelector('#phone-clock').textContent=clock(state.minute);
+  if(app==='diary'){const status=content.querySelector('.rider-condition');if(status)updateCondition(status,state);}
   if(app==='chat'&&shownChatDay&&(shownChatDay!==chatDay(Date.now())||shownOnline!==(navigator.onLine!==false))){shownChatDay=chatDay(Date.now());shownOnline=navigator.onLine!==false;render();}
   if(app==='map'&&activeMap){const k=[state.p.at,state.p.to,Math.round(state.p.t*22),state.activeId,state.waypoint].join('.');
    if(k!==lastKey){updateMap();lastKey=k;}}

@@ -1,6 +1,6 @@
-# 骑手手记 Beta 2.1 部署
+# 骑手手记 Beta 3 部署
 
-版本为 `2.1.0-beta.2`，Cloudflare Worker 名为 `rider-notes-beta`。[游戏](https://ridernotes.pages.dev/) · [线上版本状态](https://ridernotes.pages.dev/api/status)
+版本为 `3.0.0-beta.1`，Cloudflare Worker 名为 `rider-notes-beta`。[游戏](https://ridernotes.pages.dev/) · [线上版本状态](https://ridernotes.pages.dev/api/status)
 
 ## 运行和发布
 
@@ -16,7 +16,7 @@ npm run dev -- --var OPENAI_MODEL:local
 
 ```sh
 npx wrangler deploy --dry-run
-npx wrangler deploy --keep-vars --message "骑手手记 Beta 2.1"
+npx wrangler deploy --keep-vars --message "骑手手记 Beta 3"
 ```
 
 为短网址另部署同一份 public 资源。Pages 项目名为 ridernotes；其 /api 路由通过 GAME 服务绑定转给已上线的主 Worker。两个网址共用模型密钥与全站配额，浏览器存档和访客 Cookie 各按网址保存。发布新版本时依次更新这两处。
@@ -47,8 +47,14 @@ npx wrangler pages deploy --cwd short-site --branch main
 
 每次调用前原子预占额度。超时也算一次，不自动重试。同一访客同一天针对同一订单重复发送相同文字不会再次计费。学校共用网络会共享 50 次模型额度，学生仍可继续玩。访客标识对应浏览器，换设备会产生另一标识。预算估算按每次 0.02 美元预留，500 次合计 10 美元，为用户每月 20 美元的项目预算留下余量。运行时约束是调用次数、固定模型与输入输出上限；其他程序的调用由 OpenAI 项目账单统计。[Luna 型号](https://developers.openai.com/api/docs/models/gpt-6-luna) · [价格](https://developers.openai.com/api/docs/pricing) · [Flex 处理](https://developers.openai.com/api/docs/guides/flex-processing)
 
+## 音乐资源
+
+发布目录中的 `public/audio/background-lofis.m4a` 是整段音轨的网页副本，AAC 立体声约 48 kbps。响度调整已写入音轨。首次点击或按键后才分段请求，浏览器可以边下边播。原录音与解码临时文件留在发布目录外。Cloudflare Pages 和 Workers 的单个静态资源上限均为 25 MiB。[Pages 限制](https://developers.cloudflare.com/pages/platform/limits/) · [Workers 限制](https://developers.cloudflare.com/workers/platform/limits/)
+
 ## 验收
 
-公开域名的首页应显示「骑手手记」，状态接口应显示 2.1.0-beta.2。桌面键盘和手机触屏各做一次从派单、取餐到交付、钱包、收工的流程。用「怎么交接？」验证无模型收费的备注核对。检查当面交付时手机只读、门外放餐能发消息、订单结束后只能查看。课堂演示入口为 /?demo=two-orders，取材页为 /sources.html。
+公开域名的首页应显示「骑手手记」，状态接口应显示 3.0.0-beta.1。桌面键盘和手机触屏各做一次从派单、取餐到交付、钱包、收工的流程。用「怎么交接？」验证无模型收费的备注核对。检查当面交付时手机只读、门外放餐能发消息、订单结束后只能查看。课堂演示入口为 /?demo=two-orders，取材页为 /sources.html。
 
 过桥验收覆盖三座桥的南北两个方向。开着地图、接单窗口和红灯提示分别停车观察，车流应继续移动。待绿灯后再起步，已在后台的标签页不补算离开期间的路程。
+
+Beta 3 还要观察 22:00 交班、过夜开工、旧夜班的订单期限，以及手机与桌面的配乐开关。抽查城外四边和东西两个河口，山林应在道路外，云雨与街景共用光照。

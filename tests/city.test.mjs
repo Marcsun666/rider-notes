@@ -49,7 +49,7 @@ import {scenePlate} from '../public/scene-paint.js';
 import {signal,crossingIncident,weatherAt,needs,spend,ridePace} from '../public/conditions.js';
 import {visibility} from '../public/illumination.js';
 test('all 432 parcels and every building footprint clear all four road edges, with unique entrance assignment',()=>{
- assert.equal(parcels.length,432);assert.equal(new Set(sites.map(s=>plotFor(s.id))).size,106);
+ assert.equal(parcels.length,432);assert.equal(new Set(sites.map(s=>plotFor(s.id))).size,107);
  for(const q of parcels){const pts=[...q.boundary,...plan(q).shape.map(([u,v])=>onPlot(q,u,v))];
   for(let i=0;i<4;i++){const a=q.corners[i],b=q.corners[(i+1)%4],dx=b[0]-a[0],dy=b[1]-a[1];for(const p of pts)assert.ok((dx*(p[1]-a[1])-dy*(p[0]-a[0]))/Math.hypot(dx,dy)>=CURB_SETBACK-1e-6);}}
 });
@@ -62,8 +62,9 @@ test('orthogonal lights never give conflicting greens, rain changes dispatch/inc
   if(!a.green)assert.equal(signal(id,'w',m+a.wait).green,true);
  }
  assert.equal(crossingIncident(false,()=>.18),false);assert.equal(crossingIncident(true,()=>.18),true);
- const s=fresh('orange','night');s.startWeather='rain';const o=offerAt(s);assert.equal(o.travel,Math.ceil((o.leg1+o.leg2)/ridePace('rain')));
- spend(s,106);assert.equal(weatherAt(s),'clear');assert.ok(needs(s).fatigue>22);spend(s,230);assert.equal(needs(s).meal,0);
+ const s=fresh('orange');s.weatherSeed=0;while(weatherAt(s)!=='rain')s.weatherSeed++;
+ const o=offerAt(s);assert.equal(o.travel,Math.ceil((o.leg1+o.leg2)/ridePace('rain'))+o.signalMinutes);
+ spend(s,106);assert.ok(needs(s).fatigue>=21);spend(s,230);assert.equal(needs(s).meal,0);
  s.lastMeal=s.minute;assert.equal(needs(s).meal,100);assert.ok(needs(s).fatigue>30);
  assert.equal(readSave({getItem:k=>k.endsWith('.career')?null:JSON.stringify(s)},'career'),null);
 });

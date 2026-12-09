@@ -65,3 +65,8 @@ button:hover{filter:brightness(1.045)}#heading{position:absolute;top:max(var(--e
 .race-readout b{font:normal 17px/1.2 var(--pixel)}.race-readout .race-speed{font-size:23px}.race-readout .race-rank{color:#ffce94}
 .finish-ticket{display:grid;gap:6px;margin:12px 0 17px;padding:16px 20px;border-left:6px solid #c88b60;background:#e6e1c9}.finish-ticket strong{font:normal 34px/1.15 var(--pixel)}.finish-ticket b{margin-top:6px;color:#775035;font-size:22px}
 @media(max-width:720px){.phone-open #junction-light{left:14%;top:27%;gap:4px;padding:5px}#junction-light{top:20%;left:45%}.race-keys{gap:5px}}
+#music-toggle{position:absolute;bottom:max(var(--edge),env(safe-area-inset-bottom));left:max(var(--edge),env(safe-area-inset-left));z-index:4;display:grid;place-items:center;width:44px;height:44px;padding:10px;border-radius:50%;color:#f9efd8;background-color:#304d45cf}
+#music-toggle svg{width:23px;height:23px}.music-mute{display:none}#music-toggle[aria-pressed=false] .music-mute{display:block}
+@media(max-width:1080px){#world #dock{left:calc(var(--edge) + 51px);max-width:calc(100% - 2 * var(--edge) - 51px)}#world.phone-open #dock{max-width:calc(100% - 370px)}}
+@media(max-width:720px){#world.phone-open #dock{max-width:calc(100% - 2 * var(--edge) - 51px)}}
+@media(max-height:540px) and (min-width:721px) and (max-width:1080px){#world.phone-open #dock{max-width:calc(100% - 327px)}}
