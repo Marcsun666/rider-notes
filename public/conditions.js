@@ -1,9 +1,9 @@
-import {PACE} from './city.js';
-export {intersection} from './city.js';
 import {CLOSE,NEXT_OPEN,MINUTES_PER_SECOND,weatherAt} from './calendar.js';
 export {weatherAt} from './calendar.js';
-export const ridePace=w=>w==='rain'?PACE*.8:PACE;
-const lightCycle=3.2,halfCycle=lightCycle/2,greenTime=1.16,amberTime=.24;
+export const rideMetresPerSecond=weather=>weather==='rain'?52*.8:52;
+const lightCycle=3.2,halfCycle=lightCycle/2,greenTime=1.16,amberTime=.24,secondsPerLightUnit=1.5;
+// A uniformly timed arrival waits through half the non-green interval on average if it has to stop.
+export const expectedLightWaitSeconds=(lightCycle-greenTime)**2*secondsPerLightUnit/(2*lightCycle);
 export function signal(id,key,minute){
  const time=minute+(id*7%13)/10,cycle=Math.floor(time/lightCycle);
  const phase=time-cycle*lightCycle,offset=(key==='a'||key==='d')?0:halfCycle;
@@ -15,7 +15,7 @@ export function signal(id,key,minute){
 }
 export function tickStreet(s,seconds,working){
  if(!(seconds>0)||!Number.isFinite(seconds))return;
- s.trafficMinute=(s.trafficMinute??s.minute)+seconds/1.5;
+ s.trafficMinute=(s.trafficMinute??s.minute)+seconds/secondsPerLightUnit;
  const minutes=seconds*MINUTES_PER_SECOND;
  if(s.mode==='end'){s.minute=Math.min(NEXT_OPEN,s.minute+minutes);return;}
  if(!working){

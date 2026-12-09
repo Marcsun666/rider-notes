@@ -3,7 +3,8 @@ export const DAY_MINUTES = 1440;
 export const OPEN = 7 * 60;
 export const CLOSE = 22 * 60;
 export const NEXT_OPEN = DAY_MINUTES + OPEN;
-export const MINUTES_PER_SECOND = DAY_MINUTES / 300;
+export const REAL_MINUTES_PER_DAY = 60;
+export const MINUTES_PER_SECOND = DAY_MINUTES / (REAL_MINUTES_PER_DAY * 60);
 export const workingHours = minute => minute >= OPEN && minute < CLOSE;
 
 export function weatherSeed() {

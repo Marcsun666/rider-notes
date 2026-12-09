@@ -1,4 +1,4 @@
-import {signal,intersection} from './conditions.js';
+import {signal} from './conditions.js';
 import {makeTraffic,advanceCar} from './traffic.js';
 import {bridgeSpans,onBridge,drawBridgeDeck,drawBridgeBack,drawBridgeFront} from './bridges.js';
 import {visibility,lampPool} from './illumination.js';
@@ -6,7 +6,7 @@ import {parcels,onPlot,iso as project,SY} from './parcels.js';
 import {plan,building,clearBuildings} from './buildings.js';
 import {daylight} from './daylight.js';
 import {drawOutskirts} from './outskirts.js';
-import {COLS,ROWS,RIVER,BRIDGES,TUNNEL,isTunnel,vertex,bank,nodes,node,neighbor,position,themes} from './city.js';
+import {COLS,ROWS,RIVER,BRIDGES,TUNNEL,isTunnel,vertex,bank,nodes,node,neighbor,intersection,position,themes} from './city.js';
 
 function poly(c,points,fill){c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fillStyle=fill;c.fill();}
 function line(c,pts,color,width=1){

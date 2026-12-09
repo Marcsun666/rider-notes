@@ -1,5 +1,5 @@
-import {COLS,ROWS,RIVER,idAt,node,neighbor,vertex,direction,meters} from './city.js';
-import {intersection,signal} from './conditions.js';
+import {COLS,ROWS,RIVER,idAt,node,neighbor,vertex,direction,meters,intersection} from './city.js';
+import {signal} from './conditions.js';
 
 const laneOffset=.037,stopDistance=.115;
 const point=id=>{const p=node(id);return vertex(p.x,p.y);};

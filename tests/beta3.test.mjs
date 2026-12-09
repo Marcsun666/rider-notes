@@ -8,14 +8,15 @@ import {plotFor} from '../public/parcels.js';
 import {plan} from '../public/buildings.js';
 import {edgeCell,heightAt} from '../public/outskirts.js';
 
-test('five real minutes take the rider from morning to closing time and back to opening time',()=>{
+test('fifty active seconds advance twenty minutes, with an hour from opening to the next opening',()=>{
  const s=fresh('yellow');assert.equal(s.minute,OPEN);
  s.offer=offerAt(s);const o=accept(s);o.picked=true;s.p=parked(o.to);
- tickStreet(s,187.5,false);assert.equal(s.minute,CLOSE);assert.equal(receipt(s,o),null);
+ tickStreet(s,50,true);assert.equal(s.minute,OPEN+20);
+ tickStreet(s,2200,false);assert.equal(s.minute,CLOSE);assert.equal(receipt(s,o),null);
  assert.deepEqual(closeDay(s),[o.id]);assert.deepEqual(closeDay(s),[]);
  assert.equal(cash(s),0);assert.equal(s.p.at,stationId('yellow'));
  assert.equal(offerAt(s),null);assert.equal(accept(s),null);
- tickStreet(s,112.5,false);assert.equal(s.minute,NEXT_OPEN);
+ tickStreet(s,1350,false);assert.equal(s.minute,NEXT_OPEN);
  startDay(s);assert.equal(s.minute,OPEN);assert.equal(s.day,2);assert.equal(needs(s).energy,100);
 });
 

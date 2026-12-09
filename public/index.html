@@ -16,9 +16,11 @@
 <div id="junction-light" class="glass" role="img" hidden><b aria-hidden="true"></b><i></i><i></i><i></i></div>
 <aside id="phone" aria-label="骑手手机" hidden><div class="phone-screen"><div class="statusbar"><time id="phone-clock"></time><i aria-hidden="true"></i><span aria-hidden="true">▮▮ ▰</span></div><header class="phone-head"><button id="phone-home" aria-label="手机主屏">‹</button><strong id="phone-title">骑手手机</strong><button id="phone-close" aria-label="收起手机">×</button></header><div id="phone-content"></div><button id="phone-bar" aria-label="返回手机主屏"></button></div></aside>
 <div id="pad" hidden aria-label="街道行车方向"></div><section id="dock" class="glass" aria-label="当前操作" hidden></section>
+<button id="pause-toggle" class="glass" type="button" aria-label="暂停游戏" title="暂停游戏（P）" aria-keyshortcuts="P" aria-haspopup="dialog" aria-controls="pause-menu" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1.4"/><rect x="14" y="4" width="5" height="16" rx="1.4"/></svg></button>
 <button id="music-toggle" class="glass" type="button" aria-label="背景音乐" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 16.5V6l11-2v10.5M9 9l11-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="17" cy="15.5" rx="3" ry="2.5"/><path class="music-mute" d="M3 3l18 18"/></svg></button>
 <audio id="soundtrack" loop preload="none" aria-hidden="true"></audio>
 <p id="toast" class="glass" role="status" hidden></p>
 </main>
-<dialog id="modal" aria-labelledby="modal-title"><article class="paper"><button id="close" class="close" aria-label="关闭">×</button><div id="modal-content"></div></article></dialog>
+<dialog id="modal" aria-labelledby="modal-title"><article class="paper"><button id="sheet-pause" hidden type="button" aria-haspopup="dialog" aria-controls="pause-menu">暂停</button><button id="close" class="close" aria-label="关闭">×</button><div id="modal-content"></div></article></dialog>
+<dialog id="pause-menu" aria-labelledby="pause-title"><article class="paper"><h2 id="pause-title">游戏已暂停</h2><button id="resume-game" type="button" class="action primary" autofocus>继续游戏</button></article></dialog>
 <noscript>请开启 JavaScript 进入游戏。</noscript></body></html>

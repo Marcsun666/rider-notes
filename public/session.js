@@ -1,7 +1,7 @@
 import {byNode,nodes,neighbor,parked,stationId,themes,dispatch} from './city.js';
-import {ridePace,weatherAt} from "./conditions.js";
+import {weatherAt} from './conditions.js';
 import {terms,accounting,tally} from './rules.js';
-import {pickups,handoffs,selectDoor} from './handoffs.js';
+import {handoffs} from './handoffs.js';
 import {newStationLife} from './station-life.js';
 import {OPEN,CLOSE,DAY_MINUTES,NEXT_OPEN,weatherSeed,workingHours} from './calendar.js';
 export const STORE='rider-notes.beta2';
@@ -12,17 +12,17 @@ export function fresh(theme='yellow'){
 }
 export function offerAt(s,rng=Math.random){
  if(s.mode!=='city'||!workingHours(s.minute)||s.orders.length>=2)return null;
- const base=dispatch(s.p,s.minute,s.serial+1,rng,s.orders);base.weather=weatherAt(s);base.travel=Math.ceil((base.leg1+base.leg2)/ridePace(base.weather))+base.signalMinutes;
+ const base=dispatch(s.p,s.minute,s.serial+1,rng,s.orders,weatherAt(s));
  const o=terms(base,s.theme,s.minute);
  if(o.due>CLOSE)return null;
  s.serial=o.id;
- o.pickup=pickups[Math.floor(rng()*pickups.length)].key;o.door=selectDoor(byNode.get(o.to).kind,rng);o.job=s.job;
+ o.job=s.job;
  return o;
 }
 export function accept(s){
  if(!s.offer||s.mode!=='city'||!workingHours(s.minute)||s.orders.length>=2)return null;
  if(s.minute>=s.offer.due){s.offer=null;return null;}
- const o=s.offer;o.readyAt=o.readyAt??(o.due-o.budget+o.prep);s.orders.push(o);s.activeId=o.id;s.offer=null;s.waypoint=null;s.holdAt=null;return o;
+ const o=s.offer;o.readyAt??=(o.offeredAt??o.due-o.budget)+o.prep;s.orders.push(o);s.activeId=o.id;s.offer=null;s.waypoint=null;s.holdAt=null;return o;
 }
 export function receipt(s,o){
  if(s.mode==='end'||!workingHours(s.minute)||!o.picked||s.p.to!==null||s.p.at!==o.to||!s.orders.some(v=>v.id===o.id))return null;

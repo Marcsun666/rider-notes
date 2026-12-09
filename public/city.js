@@ -1,4 +1,7 @@
 // The road graph is shared by dispatch, the map, movement and the street painter.
+import {MINUTES_PER_SECOND} from './calendar.js';
+import {rideMetresPerSecond,expectedLightWaitSeconds} from './conditions.js';
+import {pickups,counterWait,handoffMinutes,selectDoor} from './handoffs.js';
 export const COLS = 28, ROWS = 18, RIVER = 8;
 export const BRIDGES = new Map([[4, '梧桐桥'], [10, '澄江大桥'], [24, '东闸桥']]);
 export const TUNNEL=17;
@@ -122,20 +125,36 @@ export function move(p,k,distance){
  return {distance:step,arrived:false};
 }
 const pick=(items,rng)=>items[Math.min(items.length-1,Math.floor(rng()*items.length))];
-export const PACE=45;
-export function dispatch(position,minute,serial,rng=Math.random,other=[]){
+export function dispatch(position,minute,serial,rng=Math.random,other=[],weather='clear'){
  const excluded=new Set(other.map(o=>o.from));
  const shops=sites.filter(p=>p.kind==='shop'&&!excluded.has(p.id)).map(p=>({p,m:navigation(position,p.id).meters})).sort((a,b)=>a.m-b.m);
  const close=shops.filter(x=>x.m>0&&x.m<=660), from=pick((close.length?close:shops).slice(0,serial===1?2:5),rng).p;
  const possible=sites.filter(p=>['estate','hospital','office'].includes(p.kind)&&!other.some(o=>o.to===p.id));
- const nearby=possible.filter(p=>{const m=route(from.id,p.id).meters;return m>=350&&m<=(serial===1?1450:2250);});
- const to=pick(nearby.length?nearby:possible,rng), leg1=Math.ceil(navigation(position,from.id).meters), leg2=route(from.id,to.id).meters;
- const prep=3+Math.floor(rng()*4), handoff=to.kind==='hospital'?5:to.kind==='estate'?3:2, buffer=2+Math.floor(rng()*4);
- const approach=navigation(position,from.id).path,delivery=route(from.id,to.id).path;
- const junctions=[...approach.slice(position.to===null?0:1,-1),...delivery.slice(0,-1)].filter(intersection).length;
- const signalMinutes=junctions*5;
- const travel=Math.ceil((leg1+leg2)/PACE)+signalMinutes, budget=travel+prep+handoff+buffer;
- return {id:serial,from:from.id,to:to.id,picked:false,fee:Math.round(38+leg2*.0025*10)/10,prep,handoff,buffer,travel,signalMinutes,leg1,leg2,budget,offeredAt:minute,due:Math.ceil(minute)+budget,waited:0};
+ const speed=rideMetresPerSecond(weather),prep=3+Math.floor(rng()*4);
+ const pickup=pick(pickups,rng).key,doors={};
+ for(const kind of ['estate','hospital','office'])doors[kind]=selectDoor(kind,rng);
+ const approach=navigation(position,from.id),leg1=Math.ceil(approach.meters);
+ const approachLights=approach.path.slice(position.to===null?0:1,-1).filter(intersection).length;
+ const approachSeconds=leg1/speed+approachLights*expectedLightWaitSeconds;
+ const prepWait=Math.max(0,Math.ceil(prep-approachSeconds*MINUTES_PER_SECOND));
+ const counterMinutes=counterWait({pickup,prep,readyAt:minute+prep},minute+approachSeconds*MINUTES_PER_SECOND).minutes;
+ const destinations=possible.map(to=>{
+  const delivery=route(from.id,to.id),leg2=delivery.meters;
+  const handoff=to.kind==='hospital'?5:to.kind==='estate'?3:2;
+  const door=doors[to.kind];
+  const lights=delivery.path.slice(0,-1).filter(intersection).length;
+  const seconds=approachSeconds+leg2/speed+lights*expectedLightWaitSeconds+(counterMinutes+handoffMinutes({handoff,door}))/MINUTES_PER_SECOND;
+  return {to,leg2,handoff,door,lights,seconds};
+ });
+ const nearby=destinations.filter(d=>d.leg2>=350&&d.leg2<=(serial===1?1450:2250));
+ const pool=nearby.length?nearby:destinations;
+ // Aim for 48 seconds of riding and service, plus the player's time reading the bag and door notes.
+ const deviation=d=>Math.abs(d.seconds-48);
+ const tolerance=Math.max(4,Math.min(...pool.map(deviation))+1);
+ const {to,leg2,handoff,door,lights}=pick(other.length?pool:pool.filter(d=>deviation(d)<=tolerance),rng);
+ const signalMinutes=Math.round((approachLights+lights)*expectedLightWaitSeconds*MINUTES_PER_SECOND);
+ const travel=Math.ceil((leg1+leg2)/speed*MINUTES_PER_SECOND)+signalMinutes;
+ return {id:serial,from:from.id,to:to.id,picked:false,pickup,door,fee:Math.round(38+leg2*.0025*10)/10,prep,prepWait,handoff,weather,travel,signalMinutes,leg1,leg2,offeredAt:minute,waited:0};
 }
 export const targetOf = o => o.picked?o.to:o.from;
 export const clock = n => {const m=Math.floor(n);return String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');};

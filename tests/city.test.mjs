@@ -25,7 +25,8 @@ test('navigation follows the shortest actual connected roads and can reverse mid
 });
 test('dispatch, pickup, compensation, late review, and wallet use the same rules for each station',()=>{
  for(const theme of Object.keys(policy)){const s=fresh(theme);s.offer=offerAt(s,()=>.43);const o=accept(s);
-  assert.equal(o.due,Math.ceil(s.minute)+o.travel+o.prep+o.handoff+policy[theme].buffer);
+  assert.equal(o.due,Math.ceil(s.minute)+o.travel+o.prepWait+o.handoff+policy[theme].buffer);
+  assert.ok(o.prepWait>=0&&o.prepWait<=o.prep);
   s.offer=offerAt(s,()=>.12);const second=accept(s);assert.notEqual(o.from,second.from);assert.notEqual(o.to,second.to);
   assert.equal(offerAt(s),null);assert.equal(receipt(s,o),null);
   s.p=parked(o.to);assert.equal(receipt(s,o),null);o.picked=true;o.reported=true;o.overwait=5;
@@ -46,7 +47,8 @@ test('solar cycle wraps midnight and varies continuously at sunset',()=>{
 import {parcels,CURB_SETBACK,onPlot,plotFor} from '../public/parcels.js';
 import {plan} from '../public/buildings.js';
 import {scenePlate} from '../public/scene-paint.js';
-import {signal,crossingIncident,weatherAt,needs,spend,ridePace} from '../public/conditions.js';
+import {signal,crossingIncident,weatherAt,needs,spend,rideMetresPerSecond} from '../public/conditions.js';
+import {MINUTES_PER_SECOND} from '../public/calendar.js';
 import {visibility} from '../public/illumination.js';
 test('all 432 parcels and every building footprint clear all four road edges, with unique entrance assignment',()=>{
  assert.equal(parcels.length,432);assert.equal(new Set(sites.map(s=>plotFor(s.id))).size,107);
@@ -63,7 +65,7 @@ test('orthogonal lights never give conflicting greens, rain changes dispatch/inc
  }
  assert.equal(crossingIncident(false,()=>.18),false);assert.equal(crossingIncident(true,()=>.18),true);
  const s=fresh('orange');s.weatherSeed=0;while(weatherAt(s)!=='rain')s.weatherSeed++;
- const o=offerAt(s);assert.equal(o.travel,Math.ceil((o.leg1+o.leg2)/ridePace('rain'))+o.signalMinutes);
+ const o=offerAt(s);assert.equal(o.travel,Math.ceil((o.leg1+o.leg2)/rideMetresPerSecond('rain')*MINUTES_PER_SECOND)+o.signalMinutes);
  spend(s,106);assert.ok(needs(s).fatigue>=21);spend(s,230);assert.equal(needs(s).meal,0);
  s.lastMeal=s.minute;assert.equal(needs(s).meal,100);assert.ok(needs(s).fatigue>30);
  assert.equal(readSave({getItem:k=>k.endsWith('.career')?null:JSON.stringify(s)},'career'),null);

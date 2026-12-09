@@ -1,6 +1,6 @@
 export function setupMusic(button, audio, storage) {
   const preference = 'rider-notes.music';
-  let enabled = true, started = false, failed = false;
+  let enabled = true, started = false, failed = false, suspended = false;
   try { enabled = storage?.getItem(preference) !== 'off'; } catch {}
 
   function indicate() {
@@ -9,7 +9,7 @@ export function setupMusic(button, audio, storage) {
     button.title = failed ? '配乐暂时无法播放，点击重试' : enabled ? '关闭背景音乐' : '开启背景音乐';
   }
   function play() {
-    if (!enabled || document.hidden || !started || !audio.paused) return;
+    if (!enabled || suspended || document.hidden || !started || !audio.paused) return;
     if (!audio.getAttribute('src')) audio.src = '/audio/background-lofis.m4a';
     audio.play().catch(error => {
       if (error.name === 'AbortError') return;
@@ -48,4 +48,8 @@ export function setupMusic(button, audio, storage) {
   window.addEventListener('pagehide', () => audio.pause());
   window.addEventListener('pageshow', play);
   indicate();
+  return function suspend(value) {
+    suspended = value;
+    if (suspended) audio.pause(); else play();
+  };
 }

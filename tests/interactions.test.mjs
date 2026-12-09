@@ -5,8 +5,8 @@ import {counterWait,handoffs} from '../public/handoffs.js';
 import {fresh,offerAt,accept,receipt,cash,completed,readSave,STORE} from '../public/session.js';
 import {mealOptions,takeBreak} from '../public/meals.js';
 import {makeTraffic,advanceCar} from '../public/traffic.js';
-import {needs,spend,signal,intersection} from '../public/conditions.js';
-import {parked} from '../public/city.js';
+import {needs,spend,signal} from '../public/conditions.js';
+import {parked,intersection} from '../public/city.js';
 
 test('contact is available en route, then follows who is present at every kind of door',()=>{
  for(const door of Object.keys(handoffs)){

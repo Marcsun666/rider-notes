@@ -20,7 +20,7 @@ export function ruleRows(theme){
  return [
  ['接单','同一时间最多 2 单。可以略过派单，也可以先送手里的一单。'],
  ['出车','每天 07:00 开始接单，22:00 收工。还有餐在路上时交回站点接力。'],
- ['时效','按地图两段路程估时。每个游戏分钟晴天骑 45 米，雨天 36 米；沿途每处有灯路口预留 5 分钟。再加出餐 3–6 分钟、交接 2–5 分钟和本站余量 '+r.buffer+' 分钟。'],
+ ['时效','按取餐、送餐两段路程和沿途信号灯估时。雨天车速降两成。商家提前 3–6 分钟备餐，到店还差的时间才计入。交接留 2–5 分钟，本站再留 '+r.buffer+' 分钟。'],
  ['配送费','每单 3.8 元起，加取餐店至收餐点每公里 2.5 元，四舍五入到角。确认交接后入账一次。'],
  ['准时奖励',r.reward],['逾时处理',r.late],['报备与申诉',r.appeal+' 有记录的超额等餐分钟可供收工前复核；足以解释超时才撤销责任。'],
  ['评分','模拟评分从 5.00 起。准时 +0.02，责任晚到 −0.08，范围 1.00–5.00。核实免责时重算；顾客聊天不会买到好评。'],
@@ -29,7 +29,7 @@ export function ruleRows(theme){
  ];
 }
 export function terms(order,theme,minute){
- const r=policy[theme],budget=order.travel+order.prep+order.handoff+r.buffer;
+ const r=policy[theme],budget=order.travel+(order.prepWait??order.prep)+order.handoff+r.buffer;
  return {...order,theme,buffer:r.buffer,budget,due:Math.ceil(minute)+budget};
 }
 export function verifyDelay(order){

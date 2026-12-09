@@ -27,7 +27,7 @@ test('every bridge deck meets both banks and supports riding the same arch in ei
 test('reading a dispatch advances the city clock and traffic even while the rider is parked',()=>{
  const s=fresh();const fleet=makeTraffic();const positions=()=>fleet.map(c=>advanceCar(c,s.trafficMinute));
  const minute=s.minute,position={...s.p},cars=positions();tickStreet(s,2,false);assert.notDeepEqual(cars,positions());assert.deepEqual(position,s.p);
- assert.ok(Math.abs(s.minute-minute-9.6)<1e-8);tickStreet(s,4,true);assert.ok(Math.abs(s.minute-minute-28.8)<1e-8);assert.ok(Math.abs(s.trafficMinute-minute-4)<1e-8);
+ assert.ok(Math.abs(s.minute-minute-.8)<1e-8);tickStreet(s,4,true);assert.ok(Math.abs(s.minute-minute-2.4)<1e-8);assert.ok(Math.abs(s.trafficMinute-minute-4)<1e-8);
  const phases=new Set();
  for(let n=0;n<321;n++){
   const a=signal(16,'w',n/100),b=signal(16,'d',n/100);

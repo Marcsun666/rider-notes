@@ -30,4 +30,6 @@ export function selectDoor(kind,rng=Math.random){
  const pool=kind==='office'?['desk','meeting','desk','downstairs']:kind==='hospital'?['ward','downstairs','desk']:['door','quiet','quiet','lift','downstairs','recycling','bell','gate','change'];
  return pool[Math.floor(rng()*pool.length)];
 }
-export {paintHandoff as drawHandoff} from './scene-paint.js';
+export function handoffMinutes(order){
+ return order.handoff+(order.door==='lift'?2:order.door==='downstairs'?1:0);
+}

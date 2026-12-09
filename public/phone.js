@@ -69,7 +69,7 @@ export function createPhone(read,cmd){
   activeMap=makeMap();activeMap.classList.add('map-art');area.append(activeMap);
   routeLine=el('p','nav-turn');metersLine=el('p','');area.append(routeLine,metersLine);
   updateMap();
-  if(o&&target===targetOf(o))area.append(disclosure('这单怎样估时',say('路上 '+o.travel+' 分钟'+(o.signalMinutes?'（含等灯 '+o.signalMinutes+' 分钟）':'')+'，出餐 '+o.prep+' 分钟，交接 '+o.handoff+' 分钟，余量 '+o.buffer+' 分钟。'),say('取餐 '+distanceLabel(o.leg1)+'，送餐 '+distanceLabel(o.leg2)+'。')));
+  if(o&&target===targetOf(o))area.append(disclosure('这单怎样估时',say('路上 '+o.travel+' 分钟'+(o.signalMinutes?'（含等灯 '+o.signalMinutes+' 分钟）':'')+'，预计等餐 '+(o.prepWait??o.prep)+' 分钟，交接 '+o.handoff+' 分钟，余量 '+o.buffer+' 分钟。'),say('取餐 '+distanceLabel(o.leg1)+'，送餐 '+distanceLabel(o.leg2)+'。')));
   area.append(act(wide?'看当前路线':'看全城',()=>{wide=!wide;render();}));
   const select=el('select');select.setAttribute('aria-label','要去的地点');
   for(const place of sites){const opt=el('option','',place.name);opt.value=place.id;select.append(opt);}
