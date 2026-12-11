@@ -2,7 +2,7 @@ import {remoteDoor} from './public/contact.js';
 import {soundtrack} from './soundtrack.mjs';
 import {chatLimits,letters,shortText,chatDay as shanghaiDate,factCheck} from './public/chat-limits.js';
 export {factCheck};
-const VERSION = "1.0.0";
+const VERSION = "2.0.0";
 const MODEL = "gpt-6-luna";
 // Reserve before every upstream attempt, including timeouts. No automatic paid retries.
 export const LIMITS = Object.freeze({ browserDay:chatLimits.daily, networkDay:50, minute:12, day:60, month:500, reserveCents:2 });

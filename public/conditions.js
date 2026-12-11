@@ -1,6 +1,7 @@
 import {CLOSE,NEXT_OPEN,MINUTES_PER_SECOND,weatherAt} from './calendar.js';
 export {weatherAt} from './calendar.js';
-export const rideMetresPerSecond=weather=>weather==='rain'?52*.8:52;
+import {collisionChance} from './street-ride.js';
+export {rideMetresPerSecond} from './street-ride.js';
 const lightCycle=3.2,halfCycle=lightCycle/2,greenTime=1.16,amberTime=.24,secondsPerLightUnit=1.5;
 // A uniformly timed arrival waits through half the non-green interval on average if it has to stop.
 export const expectedLightWaitSeconds=(lightCycle-greenTime)**2*secondsPerLightUnit/(2*lightCycle);
@@ -24,7 +25,7 @@ export function tickStreet(s,seconds,working){
  }
  spend(s,minutes,working);
 }
-export function crossingIncident(rain,random=Math.random){return random()<(rain?.23:.12);}
+export function crossingIncident(_rain,random=Math.random){return random()<collisionChance;}
 export function needs(s){
  if(s.playMode==='sandbox')return {meal:100,energy:100,fatigue:0};
  const meal=Math.max(0,Math.floor(100-(s.minute-s.lastMeal)*100/330));

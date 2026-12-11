@@ -59,7 +59,7 @@ test('photo verification uses 30 active seconds and charges exactly once across 
 test('accepting help transfers only the cited order, preserving the other deadline and wallet',()=>{
  const s=fresh();s.offer=offerAt(s);const first=accept(s);s.offer=offerAt(s);const second=accept(s);
  assert.ok(beginCheck(s,'officer'));assert.equal(finishCheck(s,'relay'),null);s.check.stage=1;
- assert.match(finishCheck(s,'relay'),/接走/);assert.equal(s.activeId,first.id);assert.deepEqual(s.orders,[first]);assert.equal(receipt(s,second),null);assert.equal(cash(s),0);
+ assert.match(finishCheck(s,'relay'),/接走/);assert.equal(s.activeId,second.id);assert.deepEqual(s.orders,[second]);assert.equal(receipt(s,first),null);assert.equal(cash(s),0);
 });
 test('restored practice and duel advance exactly like the original simulation',()=>{
  for(const make of [saved=>createDuel({rain:true,saved}),saved=>createRide({race:true,view:'first',saved})]){

@@ -3,7 +3,11 @@ import {sourceLinks} from './rules.js';
 import {eventEvidence} from './evidence.js';
 export const designTeam=[['孙敬涵','AI 交互工程师'],['朱沛琳','叙事设计'],['卢子滢','创意总监'],['张周涵','游戏宣发'],['陈家惠','特稿记者']];
 export const specialThanks='GPT 6.2 Astra Ultra 1.5X';
+export const contributor=['ChatGPT','程序实现与测试协作'];
 export const credits=[
+ ['站里的人 · 五章','《无限游戏》记下孙萍对配送数据的观察。更快的记录回到算法，原先留给人的时间可能继续缩短。','孟姐、小周、周师傅和站内联名册是原创人物与剧情。缩短 1 至 3 分钟按本机选择计算，不采集其他玩家的数据。','article'],
+ ['迟到的这一单','《佩奇与可乐》《五星好评》写顾客眼里的骑手、评价和站点的处理。','交餐后听顾客说、解释经过或只确认送达，会留下不同记录。回访前限接一单、评分和回访时间均为游戏规则。','article'],
+ ['闯灯概率与统计口径','《收到》列出城市事故统计，没有提供骑手每闯一次红灯的碰撞概率。','本作每次实际闯红灯只抽取一次碰撞，概率千分之一。未碰撞时另有 12% 概率被交警拦停。这些数字不能用于判断现实过路是否安全。','article'],
  ['任务片尾 · 三份手记','《收到》写朱大鹤看到时限缩短。《电梯》记下阿飞和住户分走七层楼。《无限游戏》谈骑手跑出的数据怎样影响后来的估时。','三档片尾各读一节。余额、送达记录和配图取自本局或游戏街景，片尾提问由小组撰写。','article'],
  ['接单与送达时限','《收到》写朱大鹤记得同一趟路少了两分钟。原文写道：“又有两分钟从系统里消失了。”','手机同时列出取餐、送餐、等候和余量。路网、分钟数及费率均为本作模拟。','article'],
  ['信号灯与雨路','《收到》写魏莱在红灯路口见到的事故，《大雨》记录庚子在雨夜摔倒的经历。','路口相位、雨速以及闯红灯后的概率是剧情模拟。停车等灯耗去的时间和其它订单共用一只钟。','article'],
@@ -30,6 +34,7 @@ export const makers=[
  ['世外中学','红色立面、浅色窗带和竖排校名参考世外教育集团公布的校园照片。游戏将教学楼画在老仓街与澄江路口。','校园照片与学校介绍','https://www.shwfl.edu.cn/Eng/2736/list.htm'],
  ['背景音乐','项目组提供《Background Lofis》。游戏保留整段录音，整体降低 9 dB。'],
  ['设计团队',designTeam.map(([name,role])=>name+' · '+role).join('　／　')],
+ ['Contributor',contributor.join(' · ')],
  ['特别鸣谢',specialThanks],
  ['城市与界面','本组编写路网、建筑几何、灯光和动作逻辑。ImageGen 用于生成原创交接背景和人物帧，游戏按地点、光线和交接状态组合画面。交互参考金融时报的新闻游戏，光影构图研究了 ustwo games 的纪念碑谷。','The Uber Game','https://ig.ft.com/uber-game/','Monument Valley','https://www.monumentvalleygame.com/mv1'],
  ['两岸地标','东方明珠取三脚斜撑和大小球体。对岸双塔采用 2001 年以前纽约原世贸中心两座方柱和北塔天线。两者并置、三座桥与桂渡慢行隧道均为虚构地理。','文旅部 · 东方明珠','https://sjfw.mct.gov.cn/site/dataservice/culdetails?curId=10&id=34847','原世贸中心历史资料','https://www.911memorial.org/learn/resources/world-trade-center-history'],

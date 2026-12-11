@@ -3,7 +3,8 @@ import {themes,byNode,sites,targetOf,clock,distanceLabel,direction,ARROW,roadNam
 import {policy,ruleRows,sourceLinks} from './rules.js';
 import {credits,eventCredits,makers} from './credits.js';
 import {drawMap,makeMap} from './atlas.js';
-import {cash,shiftCash,ratings} from './session.js';
+import {chapters,storyHint,readyChapter} from './dispatch-story.js';
+import {cash,shiftCash,ratings,unresolvedComplaint} from './session.js';
 import {el,button,link,disclosure,money,code} from './ui.js';
 import {handoffs,orderNote} from './handoffs.js';
 import {contactPhase} from './contact.js';
@@ -53,8 +54,8 @@ export function createPhone(read,cmd){
   area.append(el('h3','',themes[state.theme].name+'骑手端'));
   if(o&&state.mode==='city'){
    area.append(el('div','phone-fare','¥ '+money(o.fee)),say(byNode.get(o.from).name+' → '+byNode.get(o.to).name),
-    say(clock(o.due)+' 前送达 · '+distanceLabel(o.leg1+o.leg2)),act('接下这单',()=>cmd.accept()),act('略过这单',()=>cmd.skip()));
-  }else if(state.mode==='city'&&state.orders.length<2)area.append(act('查看附近派单',()=>cmd.offer()));
+    say(clock(o.due)+' 前送达 · '+distanceLabel(o.leg1+o.leg2)),...(o.queueMinutes?[say('先送 #'+code(o.afterId)+'，留了 '+o.queueMinutes+' 分钟。')]:[]),...(o.trialCut?[say('站里试算，本站余量少 '+o.trialCut+' 分钟。')]:[]),act('接下这单',()=>cmd.accept()),act('略过这单',()=>cmd.skip()));
+  }else if(state.orders.length&&unresolvedComplaint(state))area.append(say('有一条晚到反馈待回访，回访前一次只能接一单。'),act('打开账本',()=>go('wallet')));else if(state.mode==='city'&&state.orders.length<2)area.append(act('查看附近派单',()=>cmd.offer()));
   for(const item of state.orders){
    const d=disclosure('#'+code(item.id)+'　'+(item.picked?'去送餐':'去取餐'),say(byNode.get(item.from).name+' → '+byNode.get(item.to).name),say(clock(item.due)+' 前送达'));
    if(state.mode==='city')d.append(act('导航这一单',()=>cmd.follow(item.id)));
@@ -69,7 +70,7 @@ export function createPhone(read,cmd){
   activeMap=makeMap();activeMap.classList.add('map-art');area.append(activeMap);
   routeLine=el('p','nav-turn');metersLine=el('p','');area.append(routeLine,metersLine);
   updateMap();
-  if(o&&target===targetOf(o))area.append(disclosure('这单怎样估时',say('路上 '+o.travel+' 分钟'+(o.signalMinutes?'（含等灯 '+o.signalMinutes+' 分钟）':'')+'，预计等餐 '+(o.prepWait??o.prep)+' 分钟，交接 '+o.handoff+' 分钟，余量 '+o.buffer+' 分钟。'),say('取餐 '+distanceLabel(o.leg1)+'，送餐 '+distanceLabel(o.leg2)+'。')));
+  if(o&&target===targetOf(o))area.append(disclosure('这单怎样估时',say('路上 '+o.travel+' 分钟'+(o.signalMinutes?'（含等灯 '+o.signalMinutes+' 分钟）':'')+'，预计等餐 '+(o.prepWait??o.prep)+' 分钟，交接 '+(o.handoffEstimate??o.handoff)+' 分钟，余量 '+o.buffer+' 分钟。'+(o.queueMinutes?'已另留前单 '+o.queueMinutes+' 分钟。':'')+(o.trialCut?'试算缩短了 '+o.trialCut+' 分钟。':'')),say('取餐 '+distanceLabel(o.leg1)+'，送餐 '+distanceLabel(o.leg2)+'。')));
   area.append(act(wide?'看当前路线':'看全城',()=>{wide=!wide;render();}));
   const select=el('select');select.setAttribute('aria-label','要去的地点');
   for(const place of sites){const opt=el('option','',place.name);opt.value=place.id;select.append(opt);}
@@ -141,6 +142,8 @@ export function createPhone(read,cmd){
    if(r.id==null){area.append(say(r.note+'　¥ '+money(r.fee)));continue;}
    let label=r.excused?'已核实免责':r.late?'晚到 '+r.late+' 分钟':'准时';
    const group=disclosure('#'+code(r.id)+'　¥ '+money(r.fee),say(byNode.get(r.to).name+' · '+label),say('约定 '+clock(r.due)+'，交接 '+clock(r.at)+'。'+(r.job?' 岗位 · '+r.job:'')));
+   if(r.customerChoice)group.append(say(({explain:'说明了当时的经过',listen:'留步听了顾客的话',leave:'只确认了送达'})[r.customerChoice]+'。'));
+   if(r.complaint){group.append(say(r.calledBack?'已完成回访。':'顾客向站点留了反馈。'));if(!r.calledBack&&state.mode==='city'&&state.p.to===null&&!state.crossing)group.append(act('停好车，回访这单 · 2 分钟',()=>cmd.callback(r.id)));else if(!r.calledBack)group.append(say('在街边停稳后可以回访。'));}
    if(r.late&&!r.reviewed)group.append(act('提交等餐记录复核',()=>cmd.appeal(r.id)));
    if(r.reviewed)group.append(say(r.excused?'复核通过，已撤销晚到责任。':'已复核，已记等餐仍不足以解释全部晚到时间。'));
    if(r.id===entries[0]?.id)group.open=true;area.append(group);
@@ -182,6 +185,11 @@ export function createPhone(read,cmd){
  function journal(){
   const state=s(),area=el('div'),status=say('');status.className='rider-condition';updateCondition(status,state);
   area.append(el('h3','','第 '+state.day+' 天'),status,act('收工结账',()=>cmd.endShift()));
+  if(state.story.enabled){
+   area.append(el('h3','','站里的人　'+state.story.chapter+' / 5'),say(storyHint(state)));
+   if(readyChapter(state)!==null)area.append(act('翻开「'+chapters[state.story.chapter]+'」',cmd.story));
+   if(state.story.trial)area.append(say('这份手记里的新派单，比最初少留 '+state.story.cut+' 分钟。'));
+  }
   if(state.playMode==='career'&&state.flags.goalReached)area.append(act('翻开 '+state.goal+' 元手记',cmd.goalReflection));
   for(const l of state.diary.slice(-40).reverse())area.append(say(l.at+'　'+l.text));return area;
  }

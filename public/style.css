@@ -130,3 +130,24 @@ button:hover{filter:brightness(1.045)}#heading{position:absolute;top:max(var(--e
 @keyframes last-fade{from{opacity:0}to{opacity:1}}
 @media(max-width:600px){.last-page{padding-inline:max(22px,env(safe-area-inset-left))}.last-hero{grid-template-columns:1fr;margin:27px 0 17px;gap:16px}.last-photo img{max-height:195px}.last-amount b{font-size:62px}.last-mast,.last-date{font-size:16px}.last-witness p:not(.last-by),.last-witness blockquote{font-size:17px}}
 @media(prefers-reduced-motion:reduce){#ending[open]{animation:none}}
+
+/* A small present on the cover and a dashboard strip on the handlebar. */
+#snowfall{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#winter-gift{position:absolute;z-index:3;right:max(var(--edge),env(safe-area-inset-right));top:max(var(--edge),env(safe-area-inset-top));width:48px;height:48px;display:grid;place-items:center;padding:6px;border:1px solid #e9d4a86e;border-radius:13px;background:#34483e87;box-shadow:inset 0 1px #ffefc94b,0 3px 10px #15282c41}
+#winter-gift svg{width:29px;height:29px;image-rendering:pixelated}#winter-gift[aria-pressed=true]{border-color:#ffdc99;box-shadow:0 0 16px #efbf7366,inset 0 1px #fff5cc}
+#drive-controls{display:flex;align-items:baseline;justify-content:center;gap:5px;border-top:1px solid #58746947;padding-top:6px;margin-top:9px}
+#road-speed{font:600 22px/1.1 var(--body);font-variant-numeric:tabular-nums;min-width:2ch;text-align:right;color:#223e37}.speed-unit{font:13px var(--body);color:#384e44;margin-right:6px}
+#pace-choices{display:inline-flex;padding:2px;gap:1px;border:1px solid #9ba999;border-radius:10px;background:#d9e1cf9e}
+#pace-choices button,#road-brake{font:normal 16px var(--pixel);border:0;border-radius:7px;padding:5px 9px;background:transparent;color:#31453d;min-height:32px}
+#pace-choices [aria-pressed=true]{background:#38594d;color:#fff3d3;box-shadow:inset 0 1px #789586}#pace-choices [data-pace=fast][aria-pressed=true]{background:#814c3a}
+#road-brake{border:1px solid #718979;background:#f3f1df8a;touch-action:none;user-select:none}#road-brake:active{background:#c3d2bc}
+#story-dialog{width:min(700px,94vw);background:#f0ead8;color:#273f34;max-height:88dvh;border:1px solid #efdcaf;border-radius:19px;box-shadow:0 20px 60px #182b2c65}
+#story-dialog[open]{animation:panel-in .22s ease-out}.story-card{display:grid;grid-template-columns:28% 1fr}.story-place{margin:0;background:#5a6757;position:relative;overflow:hidden}.story-place img{display:block;width:100%;height:100%;position:absolute;inset:0;object-fit:cover;image-rendering:pixelated}.story-place:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#293c3766,transparent 65%);pointer-events:none}
+.story-copy{padding:clamp(18px,3vw,32px)}.story-mast{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #babdad;padding-bottom:8px;color:#586958;font-size:16px}.story-pause,.story-later{font:inherit;color:#445f50;border:0;background:none;padding:4px 2px;text-underline-offset:4px}.story-later{text-decoration:underline}.story-copy h2{font:normal clamp(26px,3.4vw,36px)/1.22 var(--pixel);margin:16px 0 4px;outline:0}.story-speaker{color:#865a3e;margin:0 0 16px}.story-line{font:clamp(17px,1.4vw,20px)/1.72 var(--body);margin:8px 0}.story-answers{display:flex;align-items:stretch;flex-direction:column;gap:7px;margin-top:18px}.story-answers .action{text-align:left;border-color:#afa98d;padding:7px 13px;min-height:42px}.story-later{align-self:flex-start}
+@media(max-width:720px){#world[data-screen=city] #dock{max-height:37dvh;overflow:auto}#pad{grid-template-columns:41px;gap:2px;bottom:calc(var(--edge) + 100px)}#pad .arrow-key{min-height:36px}.story-card{grid-template-columns:1fr}.story-place{height:clamp(65px,15dvh,140px)}.story-place img{object-position:50% 48%}.story-speaker{margin-bottom:8px}.story-answers{margin-top:10px}.story-copy{padding:12px 19px 17px}.story-copy h2{margin-top:10px}
+#drive-controls{gap:3px;padding-top:4px;margin-top:6px}#pace-choices button,#road-brake{padding:4px 6px}.speed-unit{margin-right:3px}#world.phone-open #phone{max-height:calc(100dvh - var(--dock-height,230px) - 118px)}}
+@media(max-height:500px){.story-card{grid-template-columns:22% 1fr}.story-place{height:auto}.story-copy{padding:10px 17px}.story-answers{gap:4px}}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){#winter-gift{background:#31473f}#pace-choices,#road-brake{background:#f1efda}}
+
+.story-place:after{background:linear-gradient(0deg,#1d353fc7,#2c3d3673 70%,#233f3926)}.story-prop{position:absolute;z-index:1;width:min(88%,170px);height:auto;left:50%;top:53%;transform:translate(-50%,-50%);image-rendering:pixelated}
+@media(max-width:720px){.story-prop{width:auto;height:94%;left:23%;top:51%}.story-place:after{background:linear-gradient(95deg,#233c39b0,#33463d24)}}

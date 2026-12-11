@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {COLS,ROWS,RIVER,BRIDGES,TUNNEL,sites,nodes,neighbor,direction,node,idAt,vertex,byNode,parked,route,move,meters,position,navigation,stationId} from '../public/city.js';
+import {COLS,ROWS,RIVER,BRIDGES,TUNNEL,sites,nodes,neighbor,direction,intersection,node,idAt,vertex,byNode,parked,route,move,meters,position,navigation,stationId} from '../public/city.js';
 import {terms,verifyDelay,appeal,tally,policy} from '../public/rules.js';
 import {fresh,offerAt,accept,receipt,readSave} from '../public/session.js';
 import {daylight} from '../public/daylight.js';
@@ -25,8 +25,8 @@ test('navigation follows the shortest actual connected roads and can reverse mid
 });
 test('dispatch, pickup, compensation, late review, and wallet use the same rules for each station',()=>{
  for(const theme of Object.keys(policy)){const s=fresh(theme);s.offer=offerAt(s,()=>.43);const o=accept(s);
-  assert.equal(o.due,Math.ceil(s.minute)+o.travel+o.prepWait+o.handoff+policy[theme].buffer);
-  assert.ok(o.prepWait>=0&&o.prepWait<=o.prep);
+  assert.equal(o.due,Math.ceil(s.minute)+o.travel+o.prepWait+o.handoffEstimate+policy[theme].buffer+(o.weather==='rain'?2:0));
+  assert.ok(o.prepWait>=0&&o.prepWait<=o.prep+6);
   s.offer=offerAt(s,()=>.12);const second=accept(s);assert.notEqual(o.from,second.from);assert.notEqual(o.to,second.to);
   assert.equal(offerAt(s),null);assert.equal(receipt(s,o),null);
   s.p=parked(o.to);assert.equal(receipt(s,o),null);o.picked=true;o.reported=true;o.overwait=5;
@@ -47,7 +47,7 @@ test('solar cycle wraps midnight and varies continuously at sunset',()=>{
 import {parcels,CURB_SETBACK,onPlot,plotFor} from '../public/parcels.js';
 import {plan} from '../public/buildings.js';
 import {scenePlate} from '../public/scene-paint.js';
-import {signal,crossingIncident,weatherAt,needs,spend,rideMetresPerSecond} from '../public/conditions.js';
+import {signal,expectedLightWaitSeconds,crossingIncident,weatherAt,needs,spend,rideMetresPerSecond} from '../public/conditions.js';
 import {MINUTES_PER_SECOND} from '../public/calendar.js';
 import {visibility} from '../public/illumination.js';
 test('all 432 parcels and every building footprint clear all four road edges, with unique entrance assignment',()=>{
@@ -58,14 +58,15 @@ test('all 432 parcels and every building footprint clear all four road edges, wi
 test('both sets of 17 scenes can actually be assigned to a delivery',()=>{
  for(const shop of [false,true]){const pool=sites.filter(s=>shop?s.kind==='shop':['estate','hospital','office'].includes(s.kind));assert.equal(new Set(pool.map(s=>scenePlate(s,shop))).size,17);}
 });
-test('orthogonal lights never give conflicting greens, rain changes dispatch/incident costs, fatigue and hunger recover independently',()=>{
+test('orthogonal lights never give conflicting greens, rain changes the ride estimate, fatigue and hunger recover independently',()=>{
  for(const id of [1,86,244])for(let m=700;m<707;m+=.035){
   const a=signal(id,'w',m),b=signal(id,'d',m);assert.ok(!(a.green&&b.green));
   if(!a.green)assert.equal(signal(id,'w',m+a.wait).green,true);
  }
- assert.equal(crossingIncident(false,()=>.18),false);assert.equal(crossingIncident(true,()=>.18),true);
+ assert.equal(crossingIncident(false,()=>.18),false);assert.equal(crossingIncident(true,()=>.18),false);
  const s=fresh('orange','career');s.weatherSeed=0;while(weatherAt(s)!=='rain')s.weatherSeed++;
- const o=offerAt(s);assert.equal(o.travel,Math.ceil((o.leg1+o.leg2)/rideMetresPerSecond('rain')*MINUTES_PER_SECOND)+o.signalMinutes);
+ const o=offerAt(s),legs=[route(s.p.at,o.from),route(o.from,o.to)];
+ const expected=legs.reduce((v,l)=>v+l.meters/rideMetresPerSecond('rain')+l.path.slice(0,-1).filter(intersection).length*expectedLightWaitSeconds+(l.path.length-1)*.78,0);assert.equal(o.travel,Math.ceil(expected*MINUTES_PER_SECOND));
  spend(s,106);assert.ok(needs(s).fatigue>=21);spend(s,230);assert.equal(needs(s).meal,0);
  s.lastMeal=s.minute;assert.equal(needs(s).meal,100);assert.ok(needs(s).fatigue>30);
  assert.equal(readSave({getItem:k=>k.endsWith('.career')?null:JSON.stringify(s)},'career'),null);

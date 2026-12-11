@@ -1,4 +1,4 @@
-import {designTeam,specialThanks} from './credits.js';
+import {designTeam,contributor,specialThanks} from './credits.js';
 import {el,button} from './ui.js';
 
 export function teamRoll(){
@@ -17,7 +17,7 @@ export function openPrologue(host,ready){
   }else{
    host.append(el('h2','','今天，你是一名外卖骑手。'),el('p','copy','手机响了。选一个阵营出车，去店里报餐号，再把餐送到约好的地方。两单一起催时，先送谁由你定。'),
     el('h3','','设计团队'),teamRoll());
-   const thanks=el('p','thanks');thanks.append(el('span','','特别鸣谢'),el('strong','',specialThanks));host.append(thanks);
+   host.append(el('p','',contributor.join(' · ')));const thanks=el('p','thanks');thanks.append(el('span','','特别鸣谢'),el('strong','',specialThanks));host.append(thanks);
    actions.append(button('选择我的阵营 →',ready,'action primary'));
   }
   host.append(actions);

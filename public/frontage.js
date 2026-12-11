@@ -1,10 +1,11 @@
+import {winterTree} from './winter.js';
 import {themes} from './city.js';
 import {riderImage} from './streets.js';
 const cover=new Image();cover.src='/art/riverside.png';
 function type(c,label,x,y,max,size,color){
  c.fillStyle=color;c.font='600 '+size+'px Fusion,"PingFang SC",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(label,x,y,max);
 }
-export function frontage(canvas,mode,theme,t){
+export function frontage(canvas,mode,theme,t,winter=false){
  const {width:w,height:h}=canvas.getBoundingClientRect(),ratio=Math.min(2,devicePixelRatio||1);
  if(!w||!h)return;
  if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);}
@@ -21,7 +22,7 @@ export function frontage(canvas,mode,theme,t){
   for(const [x,y] of [[364,201],[425,194]])for(let i=0;i<4;i++){
    let z=(i*3+t*3.3)%14;c.globalAlpha=(1-z/15)*.60;c.fillStyle='#f1dfbb';c.fillRect(x+Math.sin(z*.4)*1.6,y-z,2,2);
   }
-  c.globalAlpha=1;const bike=riderImage(theme,true);
+  c.globalAlpha=1;if(winter)winterTree(c,456,220,.78,t,.8);const bike=riderImage(theme,true);
   if(bike.complete&&bike.naturalWidth)c.drawImage(bike,370,210+Math.sin(t)*.22,62,49);
   c.restore();return;
  }

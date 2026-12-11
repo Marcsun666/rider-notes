@@ -1,3 +1,4 @@
+import {winterTree} from './winter.js';
 import {signal} from './conditions.js';
 import {makeTraffic,advanceCar} from './traffic.js';
 import {bridgeSpans,onBridge,drawBridgeDeck,drawBridgeBack,drawBridgeFront} from './bridges.js';
@@ -45,7 +46,9 @@ export function riderImage(theme){
 export function createStreet(canvas){
  let w=0,h=0,dpr=1,camera=null,paintTime=0;const c=canvas.getContext('2d',{alpha:false});
  function resize(){
-  const box=canvas.getBoundingClientRect();w=Math.max(1,box.width);h=Math.max(1,box.height);dpr=Math.min(2,devicePixelRatio||1);
+  const box=canvas.getBoundingClientRect();if(!box.width||!box.height)return;
+  w=box.width;h=box.height;dpr=Math.min(2,devicePixelRatio||1);
+  if(canvas.width===Math.round(w*dpr)&&canvas.height===Math.round(h*dpr))return;
   canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);camera=null;
  }
  const obs=new ResizeObserver(resize);obs.observe(canvas);resize();
@@ -59,7 +62,7 @@ export function createStreet(canvas){
   const walls=[];for(const f of footprints)if(Math.hypot(f.center[0]-o[0],f.center[1]-o[1])<radius+130)walls.push(...f.edges);
   return walls;
  }
- function draw({p,theme,route=null,focus=null,phone=false,minute=720,trafficMinute=minute,weather='clear'},time){
+ function draw({p,theme,route=null,focus=null,phone=false,winter=false,minute=720,trafficMinute=minute,weather='clear'},time){
   const sky=daylight(minute,weather),pos=position(p),spanAt=onBridge(p.at,p.to,p.t);
   const r=spanAt?spanAt.span.point(0,spanAt.t):project(pos.x,pos.y);const zoom=Math.max(.82,Math.min(1.19,w/1110));
   const mobile=w<720,anchorX=w*(phone?(mobile?.26:.395):.49),anchorY=h*(phone&&mobile?.65:h<540?.50:.48);
@@ -153,6 +156,9 @@ export function createStreet(canvas){
    if(sky.night<.999)c.drawImage(art.pic,art.left,art.top,art.width,art.height);
    if(art.night&&sky.night>.001){const opacity=c.globalAlpha;c.globalAlpha*=sky.night;c.drawImage(art.night,art.left,art.top,art.width,art.height);c.globalAlpha=opacity;}
    paintFacadeLight(c,plot,sky);c.globalAlpha=1;
+   if(winter&&(plot.site?.kind==='station'||plan(plot).green&&plot.seed%3===0)){
+    const [tx,ty]=onPlot(plot,.83,.93);winterTree(c,tx,ty,.78,time,sky.lamps);
+   }
   }}));
   for(const southBank of [false,true])for(let ix=0;ix<COLS-1;ix++){
    for(const offset of [0,.5]){
@@ -181,6 +187,7 @@ export function createStreet(canvas){
     if(id%3===0){
      const lx=px-12,ly=py-3;line(c,[[lx-4,ly],[lx-4,ly-29],[lx,ly-31]],'#697675',2);
      line(c,[[lx-1,ly-31],[lx+4,ly-31]],sky.lamps>.16?'#ffdfa8':'#b3b3a0',2.6);
+     if(winter){line(c,[[lx-5,ly-24],[lx-2,ly-21],[lx+2,ly-23]],'#446657',3);c.fillStyle='#d9a366';c.fillRect(lx-3,ly-22,2,2);c.fillStyle='#a84c47';c.fillRect(lx-6,ly-24,3,3);}
      if(sky.lamps>.04){glow(c,lx+1,ly-30,18,sky.lamps*.92);glow(c,lx+1,ly-29,36,sky.lamps*.25);
       c.fillStyle='rgba(255,246,209,'+sky.lamps+')';c.fillRect(lx,ly-32,4,2);}
     }
@@ -222,7 +229,7 @@ export function createStreet(canvas){
    poly(c,[[0,0],[-6,-9],[0,-13],[6,-9]],'#fff0b6');c.strokeStyle='#536253';c.lineWidth=1;c.stroke();c.restore();
   }
   atmosphere(c,camera[0],camera[1],w/zoom,h/zoom,sky,.84,false);
-  if(weather==='rain'){
+  if(weather==='rain'&&!winter){
    c.setTransform(dpr,0,0,dpr,0,0);c.beginPath();
    for(let i=0;i<Math.min(105,w/9);i++){const x=(i*181.9-time*85+w*700)%w,y=(i*111.7+time*260)%h;c.moveTo(x,y);c.lineTo(x-2,y+7);}
    c.lineWidth=1;c.strokeStyle='rgba(213,228,225,.48)';c.stroke();
