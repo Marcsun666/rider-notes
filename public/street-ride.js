@@ -6,7 +6,7 @@ export const paceModes={slow:{label:'慢行',limit:12},normal:{label:'正常',li
 export const validPace=key=>Object.hasOwn(paceModes,key)?key:'normal';
 export const roadKmh=speed=>Math.round(speed/metresPerSecondPerKmh);
 export const rideMetresPerSecond=(weather,pace='normal')=>paceModes[validPace(pace)].limit*metresPerSecondPerKmh*(weather==='rain'?.8:1);
-export function newMotion(){return {speed:0,heading:null,blockMetres:0,blockSeconds:0};}
+export function newMotion(){return {speed:0,heading:null};}
 export function stopMotion(motion){
  motion.speed=0;motion.heading=null;
 }

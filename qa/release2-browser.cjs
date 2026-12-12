@@ -31,7 +31,6 @@ if(!['127.0.0.1','localhost','[::1]'].includes(base.hostname))throw Error('Use a
    const {weatherAt,signal}=await import('/conditions.js');localStorage.clear();let s=fresh('orange','career',60);s.flags.photoDay=1;
    while(weatherAt(s)!=='clear')s.weatherSeed++;
    if(['forward','late','risk','brake'].includes(scenario)){
-    s.story.chapter=2;s.story.choices=['notes','bag'];s.story.snoozed=2;
     s.offer=offerAt(s,()=>.48);const o=accept(s);o.picked=true;
     if(scenario==='late'){s.mode='meet';s.p=parked(o.to);o.door='quiet';o.due=s.minute-4;s.encounter={id:o.id,shop:false,stage:1};}
     else{
@@ -42,8 +41,7 @@ if(!['127.0.0.1','localhost','[::1]'].includes(base.hostname))throw Error('Use a
      while(!(signal(to,dir,s.trafficMinute+arrival/1.5).color==='red'&&signal(to,dir,s.trafficMinute+(arrival+.4)/1.5).color==='red'))s.trafficMinute+=.05;
     }
    }
-   if(scenario==='story')s.story.snoozed=0;
-   if(scenario==='winter'){s.minute=19*60+20;s.trafficMinute=s.minute;s.lastMeal=s.minute;s.story.snoozed=0;}
+   if(scenario==='winter'){s.minute=19*60+20;s.trafficMinute=s.minute;s.lastMeal=s.minute;}
    localStorage.setItem(saveKey('career',60),JSON.stringify(s));localStorage.setItem(STORE+'.last-mode','career:60');
    localStorage.setItem('rider-notes.winter','on');
   },[scenario,dir]);
@@ -56,38 +54,14 @@ if(!['127.0.0.1','localhost','[::1]'].includes(base.hostname))throw Error('Use a
  for(const [rng,mode] of [[.0002,'end'],[.045,'check'],[.96,'city']]){
   await seed('risk');await page.evaluate(n=>Math.random=()=>n,rng);await key('d',true);await advance(3.15);await key('d',false);assert.equal(await screen(),mode);
   const s=await saved();assert.ok(s.diary.some(l=>l.text.includes('越过了红灯停线')));
-  if(mode==='end'){assert.equal(s.life.incidents.length,1);assert.ok(s.story.injury);assert.equal(s.story.deliveries,0);assert.equal(s.orders.length,0);}
+  if(mode==='end'){assert.equal(s.life.incidents.length,1);assert.equal(s.receipts.filter(r=>r.id!=null&&r.late!=null).length,0);assert.equal(s.orders.length,0);}
   if(mode==='check')assert.equal(s.check.kind,'officer');
   if(mode==='city')assert.ok(s.p.to!==null||s.step>=2);
  }
  await seed('brake');await key('d',true);await advance(.75);await key('Space',true);await advance(.55);await key('Space',false);await key('d',false);assert.equal(await screen(),'city');assert(!(await saved()).diary.some(l=>l.text.includes('越过了红灯停线')));
  await seed('late');await click(named('发到达消息，确认送达'));assert.match(await talk.innerText(),/订单留言/);await click(talk.getByRole('button',{name:'只回复「已送到」'}));await click(named('收好手记，继续'));assert.equal((await saved()).receipts[0].complaint,true);
  await click(page.locator('#phone-toggle'));await click(page.locator('[data-app="wallet"]'));await click(page.getByRole('button',{name:/回访这单/}));assert.equal((await saved()).receipts[0].calledBack,true);assert.equal((await saved()).receipts.length,1);
- await seed('story');await page.evaluate(()=>Math.random=()=>.46);await click(named('手记 · 红皮本'));
- const chapters=[],trips=[];
- const answer=async()=>{
-   const title=await page.locator('#story-title').innerText();chapters.push(title);
-   if(shot&&title==='群里那张截屏'){await page.evaluate(async()=>{await document.fonts.ready;await document.querySelector('.story-place img').decode();});await page.waitForTimeout(280);await page.screenshot({animations:'disabled',path:path.join(shot,'正式版2-站群截屏.jpg'),type:'jpeg',quality:85});}
-   await click(talk.locator('.story-answers .action').first());await click(named('收好手记，继续'));
- };
- await answer();
- for(let j=0;j<3;j++){
-  await click(named('看看附近的单'));await click(named('接下这单'));let driving=false,ready=false;const start=(await saved()).minute;
-  for(let i=0;i<700;i++){
-   await advance(.15);
-   if(await talk.isVisible()){
-    const title=await page.locator('#story-title').innerText();assert.notEqual(title,'迟到的这一单');await answer();if(title!=='餐袋背面的时间'){ready=true;break;}
-   }else if((await screen())==='meet'){
-    const b=page.locator('#dock .actions .primary').first();if(await b.count())await click(b);driving=false;
-   }else{
-    const text=await page.locator('#dock').innerText();
-    if(text.includes('正沿'))driving=true;else driving=false;
-    if(!driving&&text.includes('沿导航骑一段'))await click(named('沿导航骑一段'));
-   }
-  }
-  assert(ready,'completed trip '+j);const s=await saved();assert.equal(s.receipts.at(-1).late,0);trips.push({elapsedGameMinutes:+(s.minute-start).toFixed(1),spare:s.receipts.at(-1).due-s.receipts.at(-1).at});
- }
- assert.deepEqual(chapters,['红皮本','餐袋背面的时间','群里那张截屏','午峰的搭档','联名那一栏']);assert.equal((await saved()).story.cut,0);assert.deepEqual(errors,[]);
- console.log(JSON.stringify({directions:4,redCases:3,lateCallback:true,chapters,trips,errors}));
+ await seed('brake');assert.equal(await page.getByRole('button',{name:/孟姐|红皮本/}).count(),0);
+ assert.deepEqual(errors,[]);console.log(JSON.stringify({directions:4,redCases:3,lateCallback:true,errors}));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

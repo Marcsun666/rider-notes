@@ -1,7 +1,7 @@
 import {spend,needs,weatherAt,rideMetresPerSecond,signal,tickStreet} from './conditions.js';
-import {themes,byNode,stationId,parked,navigation,move,neighbor,intersection,RIVER,DIR,ARROW,direction,roadName,meters,horizontal,node,clock,targetOf} from './city.js';
+import {themes,byNode,stationId,parked,navigation,move,neighbor,intersection,RIVER,DIR,ARROW,direction,roadName,horizontal,node,clock,targetOf} from './city.js';
 import {fresh,STORE,goals,saveSlots,saveKey,latestSave,deleteSave,readSave,offerAt,accept,receipt,cash,shiftCash,unresolvedComplaint,ratings,closeDay,startDay} from './session.js';
-import {CLOSE,NEXT_OPEN,MINUTES_PER_SECOND} from './calendar.js';
+import {CLOSE,NEXT_OPEN} from './calendar.js';
 import {setupMusic} from './music.js';
 import {photoSeconds,photoDeduction,beginCheck,dueForPhoto,secondsLeft,finishCheck} from './checks.js';
 import {appeal,verifyDelay,sourceLinks} from './rules.js';
@@ -22,7 +22,8 @@ import {designTeam,contributor,specialThanks} from './credits.js';
 import {reflectionEntry} from './reflection.js';
 import {showEnding} from './ending.js';
 import {newMotion,stopMotion,paceModes,roadStep,roadKmh,redOutcome} from './street-ride.js';
-import {chapters,readyChapter,chapterScene,chooseChapter,lateScene,answerLate,recordStoryBlock,recordStoryInjury,buddyMinutes} from './dispatch-story.js';
+import {lateScene,answerLate} from './dispatch-story.js';
+import {STORE as CAMPAIGN_STORE,storySlot} from './campaign/slot.js';
 import {snow} from './winter.js';
 import {storyCard} from './story-view.js';
 import {drawScene} from './art.js';
@@ -54,7 +55,7 @@ const phone=createPhone(()=>({s,target:target(),nav:nav()}),{
  station:(action,id)=>{
   const note=action==='promote'?promote(s):action==='duty'?doDuty(s,id):action==='join'?joinCover(s,cash(s)):resolveIncident(s,id,action);
   if(note){log(note);persist();hud();notify(note);checkGoal();}phone.refresh();
- },story:openStory,callback:callBack,endShift,goalReflection,stop
+ },callback:callBack,endShift,goalReflection,stop
 });
 if('ResizeObserver' in window)new ResizeObserver(entries=>{world.style.setProperty('--dock-height',Math.ceil(entries[0].target.getBoundingClientRect().height)+'px');}).observe(dock);
 function persist(){
@@ -82,7 +83,7 @@ function winterSky(){
  const c=fl.getContext('2d');c.clearRect(0,0,w,h);snow(c,w,h,animation,reduced.matches);
 }
 function setScreen(next){
- stop();motion.blockMetres=motion.blockSeconds=0;$('winter-gift').hidden=next!=='title';$('snowfall').hidden=true;displayedSignal='';signalPreview=null;$('junction-light').hidden=true;screen=next;world.dataset.screen=next;
+ stop();$('winter-gift').hidden=next!=='title';$('snowfall').hidden=true;displayedSignal='';signalPreview=null;$('junction-light').hidden=true;screen=next;world.dataset.screen=next;
  const streetView=['city','end','check'].includes(next);
  $('intro').hidden=next!=='title';$('street').hidden=!streetView;canvas.hidden=streetView;
  $('station-zones').hidden=next!=='theme';$('station-pop').hidden=true;
@@ -112,9 +113,6 @@ function hud(label){
 }
 function sheet(title,copy,items=[]){
  dock.replaceChildren();if(title)dock.append(el('h2','',title));if(copy)dock.append(el('p','copy',copy));
- const ch=readyChapter(s);
- if(ch!==null&&['city','meet','end'].includes(screen)&&!s.crossing)items=[...items,['手记 · '+chapters[ch],()=>openStory()]];
- if(screen==='city'&&s.mode==='city'&&!s.story.enabled&&s.p.to===null&&s.p.at===stationId(s.theme))items=[...items,['听孟姐讲站里的事',()=>openStory()]];
  if(items.length){const bar=el('div','actions');for(const [name,fn,cls] of items)bar.append(button(name,fn,'action '+(cls||'')));dock.append(bar);}
 }
 function paper(title,...nodes){
@@ -148,7 +146,8 @@ function selectGoal(){
   button('返回模式选择',modes));
 }
 function modes(){
- paper('选择模式',ptext('沙盒可以随意逛街。任务模式要攒够一笔钱，跑单途中也要记得吃饭、歇脚。'),
+ paper('选择模式',ptext('剧情里，跟周立衡跑五天班。沙盒可以随意逛街，任务模式自己选个数额攒钱。'),
+  button('剧情模式 · 五天的班签',()=>location.assign('/story.html'),'action primary'),
   button('沙盒模式',()=>chooseMode('sandbox'),'action primary'),button('任务模式',selectGoal),button('本地存档',savePanel,'action manage-saves'));
 }
 function savePanel(){
@@ -170,6 +169,12 @@ function savePanel(){
   }else row.append(button('开始',()=>chooseMode(mode,goal)));
   list.append(row);
  }
+ const campaign=storySlot(storage),row=el('section','save-slot'),info=el('div','slot-info');
+ row.setAttribute('aria-label','剧情存档');info.append(el('h3','','剧情 · 五天的班签'),ptext(campaign?(campaign.complete?'已读到结尾':'第 '+campaign.day+' 天'):'空存档'));row.append(info);
+ row.append(button(campaign?'继续':'开始',()=>location.assign('/story.html'),'action primary'));
+ if(campaign)row.append(button('删除',()=>paper('删除剧情存档？',ptext('这五天的班签、回执和选择将从当前浏览器删除。'),
+  button('保留存档',savePanel),button('确认删除',()=>{try{storage.removeItem(CAMPAIGN_STORE);}catch{notify('浏览器未能删除这份存档。');}savePanel();},'action danger')),'action slot-delete'));
+ list.append(row);
  paper('本地存档',list,button('返回模式选择',modes));
 }
 function title(){
@@ -216,7 +221,7 @@ function themePage(){
  bar.append(button('完整站规',()=>paper(t.name+' · 本局站规',ptext('下表列出本游戏的结算数值。现实制度的适用范围与年份见文末出处。'),stationTable(themeChoice),link(...sourceLinks[themeChoice]))),
  button('从这里出车 →',()=>{
   if(returningToWork){returningToWork=false;s.theme=themeChoice;s.job=themeChoice==='red'?jobChoice:'众包';delete s.flags.nextJob;nextDay(1);log('到'+t.station+'报到。');persist();}
-  else{s=fresh(themeChoice,slot,chosenGoal);if(themeChoice==='red')s.job=jobChoice;lastStreet='';log('在'+t.station+'出车。');city();maybeStory();}
+  else{s=fresh(themeChoice,slot,chosenGoal);if(themeChoice==='red')s.job=jobChoice;lastStreet='';log('在'+t.station+'出车。');city();}
  },'action primary'));dock.append(bar);
 }
 function offerOrder(){
@@ -368,7 +373,7 @@ function meet(o,resume=false){
  if(!o||s.p.to!==null||s.p.at!==targetOf(o))return;
  setScreen('meet');s.mode='meet';s.offer=null;if(!resume)s.encounter={id:o.id,shop:!o.picked,stage:0};
  s.encounter.arrivedAt??=s.minute;
- phone.toggle(false);hud();meetSheet();persist();if(!resume&&s.encounter.shop)maybeStory();
+ phone.toggle(false);hud();meetSheet();persist();
 }
 function leaveDoor(){s.holdAt=s.p.at;city();phone.go('map');}
 function finishHandoffWait(){
@@ -408,7 +413,7 @@ function meetSheet(){
   }else sheet('取餐号 '+code(o.id),o.adjusted?'封签已贴好。报备核实，这单补了 3 分钟。':'店员把贴好餐签的袋子递过来。',[['核对 '+code(o.id)+'，装进餐箱',()=>{o.picked=true;log('#'+code(o.id)+' 已取餐，去'+byNode.get(o.to).name+'。');city();phone.go('map');},'primary']]);
  }else{
   if(!stage){
-   const items=[[delivery.action,()=>{if(o.door==='bell')o.notice=arrivalText.bell;const help=buddyMinutes(s,o);if(help)enc.note='孟姐之前标过这个入口，少绕了一分钟。';waitForHandoff(s.minute,Math.max(1,handoffMinutes(o)+(o.door==='change'&&!enc.correctUnit?2:0)-help));},'primary']];
+   const items=[[delivery.action,()=>{if(o.door==='bell')o.notice=arrivalText.bell;waitForHandoff(s.minute,Math.max(1,handoffMinutes(o)+(o.door==='change'&&!enc.correctUnit?2:0)));},'primary']];
    if(o.door==='change'&&!enc.correctUnit)items.push(['读出门牌，请顾客确认',()=>{spend(s,1);enc.correctUnit=true;meetSheet();persist();}]);
    if(['lift','ward'].includes(o.door)&&!o.atLobby)items.push(['记下到楼时间',()=>{o.atLobby=clock(s.minute);log('#'+code(o.id)+' '+o.atLobby+' 已到楼下，仍在等交接。');meetSheet();persist();}]);
    if(contactPhase(s,o.id))items.push(['给顾客发消息',()=>phone.setChat(o.id)]);
@@ -509,34 +514,23 @@ function callBack(id){
  const r=s.receipts.find(v=>v.id===id);if(!r?.complaint||r.calledBack||s.p.to!==null||s.crossing||s.mode!=='city')return;
  r.calledBack=true;spend(s,2);log('#'+code(id)+' 停在路边，把送达的经过回给了站点。');notify('回访已记下，可以再接并单了。');persist();phone.refresh();hud();citySheet();
 }
-function openStory(){
- if(!s.story.enabled&&screen==='city'&&!s.crossing&&s.p.to===null&&s.p.at===stationId(s.theme))s.story.enabled=true;
- const id=readyChapter(s);if(id===null)return;
- s.conversation={kind:'chapter',id};showConversation();
-}
-function maybeStory(){
- const id=readyChapter(s);if(id===null||s.conversation||s.story.snoozed===id||modal.open||endingDialog.open||pauseMenu.open)return false;
- openStory();return true;
-}
 function returnToRoad(){
  if(screen!=='city')return;
- if(maybeStory())return;if(!arrivals()&&active())phone.go('map');
+ if(!arrivals()&&active())phone.go('map');
 }
 function paintMeeting(){const o=s.orders.find(v=>v.id===s.encounter?.id);if(o){drawHandoff(canvas,{shop:s.encounter.shop,quiet:!s.encounter.shop&&o.door==='quiet',waiting:!customerPresent(o.door,s.encounter.stage),desk:!s.encounter.shop&&['desk','ward','meeting'].includes(o.door),door:o.door,site:byNode.get(s.p.at),minute:s.minute,weather:weatherAt(s),theme:s.theme,variant:o.pickup,finished:!!s.encounter.stage},animation);}}
 function paintStreet(){const off=screen==='end';street.draw({p:s.p,theme:s.theme,route:off?null:nav(),focus:off?null:target(),phone:phone.open,winter,minute:s.minute,trafficMinute:s.trafficMinute,weather:weatherAt(s)},animation);}
 function showConversation(){
- const talk=s.conversation;if(!talk)return;const chapter=talk.kind==='chapter',r=chapter?null:s.receipts.find(v=>v.id===talk.id);
- if((chapter&&(!Number.isInteger(talk.id)||talk.id<0||talk.id>=chapters.length))||(!chapter&&!r)){s.conversation=null;persist();return;}
- stop();phone.toggle(false);if(!storyDialog.open){if(['city','end'].includes(screen)){street.resize();paintStreet();}else if(screen==='meet')paintMeeting();winterSky();}const scene=chapter?chapterScene(s,talk.id):lateScene(r);
- storyCard(storyDialog,scene,{number:chapter?talk.id:null,reply:talk.reply,canDefer:chapter,pause:pauseGame,leave:closeConversation,
-  answer:opt=>{if(talk.reply)return;const reply=chapter?chooseChapter(s,talk.id,opt.id):answerLate(r,opt.id);if(!reply)return;
-   talk.reply=reply;log((chapter?chapters[talk.id]:'#'+code(r.id)+' 晚到回话')+' · '+opt.label+'。'+reply);persist();showConversation();}});
+ const talk=s.conversation;if(!talk)return;const r=s.receipts.find(v=>v.id===talk.id);
+ if(talk.kind!=='late'||!r){s.conversation=null;persist();return;}
+ stop();phone.toggle(false);if(!storyDialog.open){if(['city','end'].includes(screen)){street.resize();paintStreet();}else if(screen==='meet')paintMeeting();winterSky();}
+ storyCard(storyDialog,lateScene(r),{number:null,reply:talk.reply,canDefer:false,pause:pauseGame,leave:closeConversation,
+  answer:opt=>{if(talk.reply)return;const reply=answerLate(r,opt.id);if(!reply)return;
+   talk.reply=reply;log('#'+code(r.id)+' 晚到回话 · '+opt.label+'。'+reply);persist();showConversation();}});
  persist();
 }
-function closeConversation(defer=false){
- const talk=s.conversation;if(!talk)return;
- if(!talk.reply&&talk.kind==='late')return;
- if(defer&&talk.kind==='chapter'&&!talk.reply)s.story.snoozed=talk.id;
+function closeConversation(){
+ if(!s.conversation?.reply)return;
  s.conversation=null;storyDialog.close();lastFrame=0;
  if(screen==='city')citySheet();else if(screen==='meet')meetSheet();else if(screen==='end')endPage();
  persist();checkGoal();if(!endingDialog.open&&screen==='city'&&!arrivals()&&active())phone.go('map');
@@ -581,7 +575,7 @@ function endPage(){
 }
 function nextDay(days){
  startDay(s,days);lastStreet='';mealWarn=energyWarn=false;
- log(days>1?'歇了两周，今天回来看看。':'又到出车时间。');city();maybeStory();
+ log(days>1?'歇了两周，今天回来看看。':'又到出车时间。');city();
 }
 function resume(){
  lastStreet=s.street||'';mealWarn=energyWarn=false;
@@ -617,10 +611,10 @@ function breakMenu(){
 }
 function stopForHealth(collision=false){
  stop();s.crossing=null;
- if(collision)recordStoryInjury(s);const incident=collision?recordCollision(s):null;
+ const incident=collision?recordCollision(s):null;
  const reason=collision?'路口发生了碰撞，你停下车，站点安排同事接走了手里的单。':'身体有些撑不住了。你把车停稳，联系站点交班，今天先休息。';
  finishDay(reason);
- const items=[ptext(reason)];if(collision&&s.story.injury?.quick)items.push(ptext('事故前已经跑完的快路段留在站表里。交给同事的单没有记成你的送达。'));
+ const items=[ptext(reason)];
  if(incident)items.push(ptext('修车花了 12 元。'+(incident.covered?'出事时你的修车互助有效，可以报销 8 元。':'这次没有生效中的修车互助。')),
   ...(incident.covered?[button('报销这次修车费',()=>{const note=resolveIncident(s,incident.id,'repair');if(note){log(note);modal.close();endPage();notify(note);}})]:[]),
   ...(incident.channel?[button('留存订单和事故记录',()=>{const note=resolveIncident(s,incident.id,'file');if(note){log(note);persist();modal.close();notify(note);}})]:[]));
@@ -678,7 +672,7 @@ function rideFrame(dt){
  const slowingToTurn=reversing&&motion.speed>.01&&motion.heading===current;
  if(!park&&(!reversing||slowingToTurn))k=current;
  if(!k||park&&neighbor(p.at,k)===null){stopMotion(motion);autoKey=null;syncPace();return;}
- const weather=weatherAt(s),normal=rideMetresPerSecond(weather),reversingNow=reversing&&!slowingToTurn;
+ const weather=weatherAt(s),normal=rideMetresPerSecond(weather);
  if(park&&motion.heading&&motion.heading!==k)motion.speed=Math.min(motion.speed,normal*.55);
  if(park&&intersection(p.at)&&s.passKey!==k){
   const light=signal(p.at,k,s.trafficMinute);signalPreview={at:p.at,key:k,until:animation+1.15};
@@ -691,15 +685,12 @@ function rideFrame(dt){
  const step=roadStep(motion.speed,goal,dt,braking||slowingToTurn,weather==='rain');
  motion.speed=step.speed;syncPace();
  if(step.metres<=0)return;
- if(reversingNow||park){motion.blockMetres=motion.blockSeconds=0;motion.sampleWhole=park;motion.blockStart=s.minute-dt*MINUTES_PER_SECOND;}
- const old=p.at,edgeTo=park?neighbor(p.at,k):(reversingNow?p.at:p.to),edgeLen=meters(park||!reversingNow?old:p.to,edgeTo);
  const moveStep=move(p,k,step.metres);if(!moveStep.distance)return;
- motion.heading=k;motion.blockMetres+=moveStep.distance;motion.blockSeconds+=dt*(moveStep.distance/step.metres);s.passKey=null;
+ motion.heading=k;s.passKey=null;
  if(park){s.offer=null;s.holdAt=null;sideOffer=null;s.life.roadEvent=null;citySheet();if(phone.app==='work'&&phone.open)phone.refresh();}
  if(p.to!==null){lastStreet=roadName(p.at,p.to);if(p.t>.54&&intersection(p.to)&&neighbor(p.to,wanted||k)!==null)signalPreview={at:p.to,key:wanted||k,until:animation+.3};}
  if(moveStep.arrived){
   s.street=lastStreet=roadName(neighbor(p.at,({w:'s',s:'w',a:'d',d:'a'})[k]),p.at);
-  if(motion.sampleWhole&&motion.blockMetres>=edgeLen*.98)recordStoryBlock(s,motion.blockMetres,Math.max(motion.blockSeconds,(s.minute-motion.blockStart)/MINUTES_PER_SECOND),normal);
   if(autoKey||!manual)stopMotion(motion);autoKey=null;s.step++;s.flags.justLeft=null;
   if(!arrivals()){if(dueForPhoto(s))startCheck('photo');else{roadInvitation(s,weather);citySheet();}}persist();
  }
@@ -760,5 +751,6 @@ function frame(timestamp){
  requestAnimationFrame(frame);
 }
 title();
-if(oldDemo)modes();
+if(oldDemo||entryURL.searchParams.has('modes'))modes();
+else if(entryURL.searchParams.has('saves'))savePanel();
 requestAnimationFrame(frame);

@@ -3,7 +3,6 @@ import {themes,byNode,sites,targetOf,clock,distanceLabel,direction,ARROW,roadNam
 import {policy,ruleRows,sourceLinks} from './rules.js';
 import {credits,eventCredits,makers} from './credits.js';
 import {drawMap,makeMap} from './atlas.js';
-import {chapters,storyHint,readyChapter} from './dispatch-story.js';
 import {cash,shiftCash,ratings,unresolvedComplaint} from './session.js';
 import {el,button,link,disclosure,money,code} from './ui.js';
 import {handoffs,orderNote} from './handoffs.js';
@@ -185,11 +184,6 @@ export function createPhone(read,cmd){
  function journal(){
   const state=s(),area=el('div'),status=say('');status.className='rider-condition';updateCondition(status,state);
   area.append(el('h3','','第 '+state.day+' 天'),status,act('收工结账',()=>cmd.endShift()));
-  if(state.story.enabled){
-   area.append(el('h3','','站里的人　'+state.story.chapter+' / 5'),say(storyHint(state)));
-   if(readyChapter(state)!==null)area.append(act('翻开「'+chapters[state.story.chapter]+'」',cmd.story));
-   if(state.story.trial)area.append(say('这份手记里的新派单，比最初少留 '+state.story.cut+' 分钟。'));
-  }
   if(state.playMode==='career'&&state.flags.goalReached)area.append(act('翻开 '+state.goal+' 元手记',cmd.goalReflection));
   for(const l of state.diary.slice(-40).reverse())area.append(say(l.at+'　'+l.text));return area;
  }

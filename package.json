@@ -1,6 +1,6 @@
 {
   "name": "rider-notes-beta",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "contributors": ["孙敬涵", "朱沛琳", "卢子滢", "张周涵", "陈家惠", "ChatGPT"],
   "private": true,
   "type": "module",

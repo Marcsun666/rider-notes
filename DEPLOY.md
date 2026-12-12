@@ -1,12 +1,12 @@
-# 骑手手记 Release 2.0 部署
+# 骑手手记 Release 3.0 部署
 
-版本为 `2.0.0`，Cloudflare Worker 名为 `rider-notes-beta`。[游戏](https://ridernotes.pages.dev/) · [线上版本状态](https://ridernotes.pages.dev/api/status)
+版本为 `3.0.0`，Cloudflare Worker 名为 `rider-notes-beta`。[游戏](https://ridernotes.pages.dev/) · [线上版本状态](https://ridernotes.pages.dev/api/status)
 
-## 2.0 验收
+## 3.0 验收
 
-`npm test` 检查油门、刹车、事件概率、并单时限、五章选择、存档兼容、顾客对白额度及既有玩法。可选的 `qa/release2-browser.cjs` 在本机 Chromium 新开的浏览器里验证四个方向、事故、交警、迟到回访和不超速的五章通关。该脚本只接受本机预览，不会修改线上玩家的存档，也不会请求收费对白。
+`npm test` 遍历五天的 48 条行程及 18 种结局，核对旧记录打开的新对白、两个并单截止时刻、未交付的收入、存档迁移、回访、站规和模型配额。`node qa/story-routes.mjs` 输出线路用时估算。
 
-预览服务器默认使用 8834 端口。运行浏览器验收需要能从 Node 加载 Playwright，以及已安装的 Chromium。可通过 `PLAYWRIGHT_MODULE`、`CHROME_PATH`、`RIDER_TEST_URL` 指定现有安装和本机地址。`RIDER_SHOTS` 可设为已存在的目录，保存圣诞站口和站群对话实景。
+预览用 `npm run dev -- --ip 127.0.0.1 --port 8834`。本机安装 Chromium 和 Playwright 后，运行 `node qa/release2-browser.cjs` 检查旧模式，再运行 `node qa/release3-browser.cjs` 在真实浏览器通关五天、重载两处存档、试用旧餐签、删除单独存档并检查手机宽度。可设置 `CHROME_PATH`、`PLAYWRIGHT_MODULE`、`RIDER_TEST_URL` 和实景截图目录 `RIDER_SHOTS`。
 
 ## 运行和发布
 
@@ -22,7 +22,7 @@ npm run dev -- --var OPENAI_MODEL:local
 
 ```sh
 npx wrangler deploy --dry-run
-npx wrangler deploy --keep-vars --message "骑手手记 Release 2.0"
+npx wrangler deploy --keep-vars --message "骑手手记 Release 3.0"
 ```
 
 为短网址另部署同一份 public 资源。Pages 项目名为 ridernotes；其 /api 路由通过 GAME 服务绑定转给已上线的主 Worker。两个网址共用模型密钥与全站配额，浏览器存档和访客 Cookie 各按网址保存。发布新版本时依次更新这两处。
@@ -59,7 +59,7 @@ npx wrangler pages deploy --cwd short-site --branch main
 
 ## 验收
 
-公开域名的首页应显示「骑手手记」，状态接口应显示 2.0.0。桌面键盘和手机触屏各做一次从派单、取餐到交付、钱包、收工的流程。用「怎么交接？」验证无模型收费的备注核对。检查当面交付时手机只读、门外放餐能发消息、订单结束后只能查看。旧演示链接应打开模式选择。检查任务三档、暂停退出、微笑行动成功及超时扣款。取材页为 /sources.html。
+公开域名的首页应显示「骑手手记」，状态接口应显示 3.0.0。桌面键盘和手机触屏各做一次从派单、取餐到交付、钱包、收工的流程。用「怎么交接？」验证无模型收费的备注核对。检查当面交付时手机只读、门外放餐能发消息、订单结束后只能查看。旧演示链接应打开模式选择。检查任务三档、暂停退出、微笑行动成功及超时扣款。取材页为 /sources.html。
 
 过桥验收覆盖三座桥的南北两个方向。开着地图、接单窗口和红灯提示分别停车观察，车流应继续移动。待绿灯后再起步，已在后台的标签页不补算离开期间的路程。
 
